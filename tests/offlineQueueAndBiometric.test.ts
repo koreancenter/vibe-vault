@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as VaultSecurityModule from '../src/vaultSecurity';
-import type * as DatabaseModule from '../src/db';
+import type * as VaultSecurityModule from '../src/security/vaultSecurity';
+import type * as DatabaseModule from '../src/storage/db';
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -35,8 +35,8 @@ describe('Phase 5: Offline Encrypted Scan Queue & WebAuthn Biometric Unlock', ()
       })
     });
 
-    vault = await import('../src/vaultSecurity');
-    database = await import('../src/db');
+    vault = await import('../src/security/vaultSecurity');
+    database = await import('../src/storage/db');
   });
 
   beforeEach(async () => {

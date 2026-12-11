@@ -25,20 +25,20 @@ import {
   cancelWebLLMDownload,
   purgeWebLLMCache,
   ModelDownloadProgress,
-} from '../../webllmManager';
+} from '../../ai/webllmManager';
 import {
   sanitizeApiKey,
   getSecureGeminiApiKey,
   clearSecureGeminiApiKey,
   testGeminiApiKeyOnline,
-} from '../../geminiKeyManager';
+} from '../../ai/geminiKeyManager';
 import { getAIEngineConfig } from '../../utils';
 import {
   BuiltInAIStatus,
   detectBuiltInAI,
   getCachedBuiltInAIStatus,
   prepareBuiltInAI,
-} from '../../builtInAI';
+} from '../../ai/builtInAI';
 import { useI18n } from '../../i18n';
 
 export interface AIEngineDraft {

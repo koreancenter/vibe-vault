@@ -6,7 +6,7 @@ import type {
   Transaction,
   TransactionType,
 } from '../types';
-import { cleanMerchantTitle } from '../merchantSanitizer';
+import { cleanMerchantTitle } from '../security/merchantSanitizer';
 import { generateSecureId } from '../identifiers';
 import { detectCreditCardSettlement, parseKoreanAmount } from '../finance/lightweightDetectors';
 import {

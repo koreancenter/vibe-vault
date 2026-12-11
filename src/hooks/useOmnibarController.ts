@@ -14,7 +14,7 @@ import {
   getAllAssetAccounts, 
   getAllDebts, 
   saveDebt 
-} from '../db';
+} from '../storage/db';
 import { 
   getAIEngineConfig, 
   UserPreferences 
@@ -22,7 +22,7 @@ import {
 import { generateSecureId } from '../identifiers';
 import { RealtimePreviewData } from '../components/OmnibarDock';
 import { DEFAULT_FX_RATES } from '../fxRates';
-import { parseTransactionWithBuiltInAI } from '../builtInAI';
+import { parseTransactionWithBuiltInAI } from '../ai/builtInAI';
 
 async function applyPeerDebt(
   event: PeerDebtEvent,

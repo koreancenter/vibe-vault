@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '../types';
-import { cleanMerchantTitle } from '../merchantSanitizer';
+import { cleanMerchantTitle } from '../security/merchantSanitizer';
 import { convertHangulNumerals, parseKoreanAmount } from '../finance/lightweightDetectors';
 import {
   CURRENCY_KEYWORD_RULES,

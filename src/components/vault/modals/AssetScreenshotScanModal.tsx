@@ -42,7 +42,7 @@ export const AssetScreenshotScanModal: React.FC<AssetScreenshotScanModalProps> =
       setIsScanning(true);
       setScannedResult(null);
 
-      const { sanitizeAndProcessImage, ImageSanitizationError } = await import('../../../imageSanitizer');
+      const { sanitizeAndProcessImage, ImageSanitizationError } = await import('../../../security/imageSanitizer');
 
       try {
         const sanitized = await sanitizeAndProcessImage(file, {
@@ -121,7 +121,7 @@ export const AssetScreenshotScanModal: React.FC<AssetScreenshotScanModalProps> =
       if (hasImageItem) {
         e.preventDefault();
       }
-      const { extractImageFileFromClipboard } = await import('../../../imageSanitizer');
+      const { extractImageFileFromClipboard } = await import('../../../security/imageSanitizer');
       const file = extractImageFileFromClipboard(e);
       if (file) {
         processScreenshotFile(file);
@@ -172,7 +172,7 @@ export const AssetScreenshotScanModal: React.FC<AssetScreenshotScanModalProps> =
     setIsDraggingOver(false);
     dragCounterRef.current = 0;
 
-    const { extractImageFileFromDataTransfer } = await import('../../../imageSanitizer');
+    const { extractImageFileFromDataTransfer } = await import('../../../security/imageSanitizer');
     const file = extractImageFileFromDataTransfer(e.dataTransfer);
     if (file) {
       processScreenshotFile(file);

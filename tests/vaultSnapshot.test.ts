@@ -20,9 +20,9 @@ const createStorageMock = () => {
   };
 };
 
-let dbModule: typeof import('../src/db');
-let cryptoBackup: typeof import('../src/cryptoBackup');
-let vaultSnapshot: typeof import('../src/vaultSnapshot');
+let dbModule: typeof import('../src/storage/db');
+let cryptoBackup: typeof import('../src/security/cryptoBackup');
+let vaultSnapshot: typeof import('../src/storage/vaultSnapshot');
 let utilsModule: typeof import('../src/utils');
 let dispatchEventSpy: ReturnType<typeof vi.fn>;
 
@@ -111,9 +111,9 @@ describe('Vault Snapshot v3 & Cross-Device Smart Merge', () => {
       }),
     });
 
-    dbModule = await import('../src/db');
-    cryptoBackup = await import('../src/cryptoBackup');
-    vaultSnapshot = await import('../src/vaultSnapshot');
+    dbModule = await import('../src/storage/db');
+    cryptoBackup = await import('../src/security/cryptoBackup');
+    vaultSnapshot = await import('../src/storage/vaultSnapshot');
     utilsModule = await import('../src/utils');
   });
 

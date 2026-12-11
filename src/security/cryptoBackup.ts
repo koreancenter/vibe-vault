@@ -3,7 +3,7 @@ import {
   EncryptedBackupPayload,
   UnencryptedBackupPayloadV2,
   CryptoBackupErrorCode
-} from './types';
+} from '../types';
 
 /**
  * ============================================================================

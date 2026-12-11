@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeFinancialAggregates } from '../src/utils';
-import { SAMPLE_ASSET_ACCOUNTS, SAMPLE_DEBT_ITEMS } from '../src/db';
+import { SAMPLE_ASSET_ACCOUNTS, SAMPLE_DEBT_ITEMS } from '../src/storage/db';
 import { AssetAccount, DebtItem, FxRates } from '../src/types';
 
 describe('Unified Net Worth & Asset Computation Harmonization', () => {

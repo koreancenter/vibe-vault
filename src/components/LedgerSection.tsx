@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { lazyWithRetry, LazyErrorBoundary } from '../lazyWithRetry';
 import { FxRates, LedgerSpace, SupportedCurrency, Transaction } from '../types';
 import { LedgerFilterType } from '../hooks/useTransactions';
-import { cleanMerchantTitle } from '../merchantSanitizer';
+import { cleanMerchantTitle } from '../security/merchantSanitizer';
 import {
   convertCurrency,
   getCategoryLabel,

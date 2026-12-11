@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { parseFinancialInputDeterministically } from './financialParser';
+import { parseFinancialInputDeterministically } from '../src/financialParser';
 
 // 기준일: 2026-10-15 (목). 로컬 타임존 기준 고정.
 const TODAY = new Date(2026, 9, 15, 12, 0, 0);

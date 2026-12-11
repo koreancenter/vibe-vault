@@ -1,6 +1,6 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { Transaction, AssetAccount, DebtItem, LedgerSpace, SubscriptionItem, PendingScanItem } from './types';
-import { generateSecureId } from './identifiers';
+import { Transaction, AssetAccount, DebtItem, LedgerSpace, SubscriptionItem, PendingScanItem } from '../types';
+import { generateSecureId } from '../identifiers';
 import {
   encryptTransaction,
   decryptTransaction,
@@ -16,13 +16,13 @@ import {
   hasVaultPin,
   registerGuestWipeHandler,
   registerVaultKeyMigrationHandler
-} from './vaultSecurity';
-import { evictAllServiceWorkerCaches } from './usePWAInstall';
+} from '../security/vaultSecurity';
+import { evictAllServiceWorkerCaches } from '../hooks/usePWAInstall';
 import {
   sanitizeTransactionInput,
   sanitizeAssetAccountInput,
   sanitizeDebtItemInput
-} from './utils';
+} from '../utils';
 
 export const DEFAULT_SPACE: LedgerSpace = {
   id: 'default',

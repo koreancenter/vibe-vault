@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeftRight, AlertCircle } from 'lucide-react';
 import { AssetAccount, SupportedCurrency } from '../types';
-import { executeAccountTransfer } from '../db';
+import { executeAccountTransfer } from '../storage/db';
 import { BaseModal, Button } from './ui';
 
 export interface TransferModalProps {

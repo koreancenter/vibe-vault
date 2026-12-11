@@ -7,7 +7,7 @@ import {
   extractQueryIntentWithBuiltInAI,
   destroyBuiltInAISession,
   resetBuiltInAICacheForTesting,
-} from '../src/builtInAI';
+} from '../src/ai/builtInAI';
 import { extractFinancialQueryIntent } from '../src/finance/queryEngine';
 
 const g = globalThis as unknown as {

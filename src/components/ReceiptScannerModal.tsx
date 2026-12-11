@@ -14,14 +14,14 @@ import { ParsedReceiptData, SupportedCurrency } from '../types';
 import { getAIEngineConfig, getCurrencySymbol } from '../utils';
 import { parseReceiptWithResilience } from '../autonomousFinance';
 import { parseReceiptTextLocally } from '../financialParser';
-import { addPendingScan } from '../db';
+import { addPendingScan } from '../storage/db';
 import {
   sanitizeAndProcessImage,
   extractImageFileFromClipboard,
   extractImageFileFromDataTransfer,
   ImageSanitizationError,
   SanitizedImageMetadata,
-} from '../imageSanitizer';
+} from '../security/imageSanitizer';
 import { useI18n } from '../i18n';
 import { BaseModal, Badge, Button } from './ui';
 

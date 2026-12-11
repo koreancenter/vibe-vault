@@ -8,8 +8,8 @@ import {
   FinancialQueryResult 
 } from '../types';
 import { parseQueryIntentLocally } from '../financialParser';
-import { extractQueryIntentWithBuiltInAI } from '../builtInAI';
-import { getAllTransactions, getAllAssetAccounts } from '../db';
+import { extractQueryIntentWithBuiltInAI } from '../ai/builtInAI';
+import { getAllTransactions, getAllAssetAccounts } from '../storage/db';
 import { convertCurrency, DEFAULT_FX_RATES, AIEngineConfig, getCurrencySymbol, getCategoryKo } from '../utils';
 import { parseISO, getDay } from 'date-fns';
 

@@ -12,13 +12,13 @@ import {
   disableBiometricUnlock,
   isBiometricUnlockEnabled,
   isBiometricAvailable as checkBiometricAvailable,
-} from '../../vaultSecurity';
+} from '../../security/vaultSecurity';
 import {
   getAllTransactions,
   clearAllTransactions,
   loadSampleData,
   resetAllDataToZero,
-} from '../../db';
+} from '../../storage/db';
 import {
   exportEncryptedBackup,
   decryptBackupData,
@@ -28,7 +28,7 @@ import {
   getLastBackupTimestamp,
   formatLastBackupDate,
   shouldShowBackupReminder,
-} from '../../cryptoBackup';
+} from '../../security/cryptoBackup';
 import {
   buildVaultSnapshot,
   applyVaultSnapshot,
@@ -38,9 +38,9 @@ import {
   triggerEncryptedBackupDownload,
   shareEncryptedBackupFile,
   VaultSnapshotSummary,
-} from '../../vaultSnapshot';
+} from '../../storage/vaultSnapshot';
 import { applyTheme } from '../../utils';
-import { evictAllServiceWorkerCaches } from '../../usePWAInstall';
+import { evictAllServiceWorkerCaches } from '../../hooks/usePWAInstall';
 import { UnencryptedBackupPayloadV2 } from '../../types';
 import { useI18n } from '../../i18n';
 

@@ -11,7 +11,7 @@ import {
   isValidImageInput,
   isValidTextInput,
   resolveGeminiApiKey,
-} from '../src/serverSecurity';
+} from '../src/security/serverSecurity';
 
 describe('local server security guards', () => {
   it('allows local Ollama and WebLLM endpoints in Content-Security-Policy connect-src', () => {

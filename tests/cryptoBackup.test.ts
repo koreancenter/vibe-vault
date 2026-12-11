@@ -22,7 +22,7 @@ import {
   preventUnencryptedExport,
   shouldShowBackupReminder,
   formatLastBackupDate
-} from '../src/cryptoBackup';
+} from '../src/security/cryptoBackup';
 import { UnencryptedBackupPayloadV2, Transaction } from '../src/types';
 
 // Mock high-fidelity backup payload

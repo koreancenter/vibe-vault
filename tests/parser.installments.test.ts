@@ -5,7 +5,7 @@ import {
   detectInstallment,
   addMonthsToDate,
   cleanInstallmentItemTitle
-} from './financialParser';
+} from '../src/financialParser';
 
 describe('Financial Parser - Interest-Free Installment Parsing Suite', () => {
   describe('1. Natural Language Pattern Matching', () => {

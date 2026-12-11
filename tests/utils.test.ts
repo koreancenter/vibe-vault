@@ -6,8 +6,8 @@ import {
   sanitizeTextInput,
   sanitizeTransactionInput,
   sanitizeCsvCell
-} from './utils';
-import { AssetAccount, DebtItem, Transaction } from './types';
+} from '../src/utils';
+import { AssetAccount, DebtItem, Transaction } from '../src/types';
 
 describe('Utils - Overdraft (마이너스 통장) & Financial Calculations Suite', () => {
   describe('1. Positive Balance Case (Liquid Cash Asset)', () => {

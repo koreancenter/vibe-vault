@@ -28,7 +28,7 @@ const inlineEntryCss = (): Plugin => ({
 const blockServerImportsInClientBuild = (): Plugin => {
   const serverDir = path.resolve(__dirname, 'src/server') + path.sep;
   const serverEntry = path.resolve(__dirname, 'server.ts').replace(/\.ts$/, '');
-  const serverSecurityFile = path.resolve(__dirname, 'src/serverSecurity.ts').replace(/\.ts$/, '');
+  const serverSecurityFile = path.resolve(__dirname, 'src/security/serverSecurity.ts').replace(/\.ts$/, '');
   const blockedPackages = new Set(['express', 'dotenv', 'dotenv/config']);
 
   return {

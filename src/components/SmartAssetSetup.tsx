@@ -37,7 +37,7 @@ import {
   RECOMMENDED_CATEGORY_BUDGETS,
   formatCurrency
 } from '../utils';
-import { getAllTransactions } from '../db';
+import { getAllTransactions } from '../storage/db';
 import { isSameMonth, isSameYear, parseISO, format } from 'date-fns';
 import { SubscriptionManagerSection } from './SubscriptionManagerSection';
 import { detectSubscriptions } from '../autonomousFinance';

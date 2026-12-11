@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { I18nProvider } from './i18n';
 import { WelcomeDashboardModal } from './components/WelcomeDashboardModal';
 import { lazyWithRetry, LazyErrorBoundary } from './lazyWithRetry';
-import { hasVaultPin, isVaultLocked, subscribeVaultLock } from './vaultSecurity';
+import { hasVaultPin, isVaultLocked, subscribeVaultLock } from './security/vaultSecurity';
 import { applySeasonTheme, getStoredSeasonTheme } from './seasonTheme';
 
 const loadVaultWorkspace = () =>

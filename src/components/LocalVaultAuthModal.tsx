@@ -7,7 +7,7 @@ import {
   saveLocalVaultProfile,
   type LocalVaultProfile,
   authenticateBiometricUnlock,
-} from '../vaultSecurity';
+} from '../security/vaultSecurity';
 import { BaseModal, Button } from './ui';
 
 interface LocalVaultAuthModalProps {

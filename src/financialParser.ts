@@ -4,9 +4,9 @@ import type {
   ParsedReceiptData,
   ReceiptItem,
 } from './types';
-import { cleanMerchantTitle } from './merchantSanitizer';
+import { cleanMerchantTitle } from './security/merchantSanitizer';
 import { generateSecureId } from './identifiers';
-import { anonymizeFinancialInput } from './piiSanitizer';
+import { anonymizeFinancialInput } from './security/piiSanitizer';
 import {
   convertHangulNumerals,
   parseKoreanAmount,

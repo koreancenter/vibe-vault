@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { LedgerSpace, SupportedCurrency, Transaction } from '../types';
-import { getSpaces, createSpace, deleteSpace, DEFAULT_SPACE } from '../db';
+import { getSpaces, createSpace, deleteSpace, DEFAULT_SPACE } from '../storage/db';
 
 export interface UseSpacesOptions {
   transactions: Transaction[];

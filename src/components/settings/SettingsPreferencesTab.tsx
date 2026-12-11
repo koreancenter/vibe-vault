@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, X, Smartphone, Check } from 'lucide-react';
 import { CustomDarkSelect, CustomSelectOption } from './CustomDarkSelect';
 import { IOSInstallModal } from '../PWAInstallButton';
-import { usePWAInstall } from '../../usePWAInstall';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { SupportedCurrency } from '../../types';
 import {
   KNOWN_CURRENCY_NAMES,

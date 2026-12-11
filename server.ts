@@ -15,7 +15,7 @@ import {
   CONTENT_SECURITY_POLICY,
   consumeAiRequest,
   isAllowedOrigin,
-} from './src/serverSecurity';
+} from './src/security/serverSecurity';
 import { createApiRouter } from './src/server/apiRouter';
 
 async function startServer() {

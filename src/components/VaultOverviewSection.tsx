@@ -17,7 +17,7 @@ import {
   updateAssetAccountBalance,
   loadSampleData,
   getAllTransactions,
-} from '../db';
+} from '../storage/db';
 import {
   convertCurrency,
   formatCurrency,

@@ -7,7 +7,7 @@ import {
   hasVaultPin, isVaultLocked, lockVault, unlockVault, subscribeVaultLock,
   getLocalVaultProfile, type LocalVaultProfile,
   authenticateBiometricUnlock, isBiometricUnlockEnabled, isBiometricAvailable,
-} from '../vaultSecurity';
+} from '../security/vaultSecurity';
 import type { LegalNoticeTab } from './LegalNoticeModal';
 import { GuestExitConfirmModal } from './GuestExitConfirmModal';
 import { LocalVaultAuthModal } from './LocalVaultAuthModal';

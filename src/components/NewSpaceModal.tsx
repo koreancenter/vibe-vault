@@ -1,6 +1,6 @@
 import React, { useState, useId } from 'react';
 import { LedgerSpace } from '../types';
-import { createSpace } from '../db';
+import { createSpace } from '../storage/db';
 import { generateSecureId } from '../identifiers';
 import { useI18n } from '../i18n';
 import { BaseModal, Badge, Button } from './ui';

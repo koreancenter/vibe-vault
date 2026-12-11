@@ -20,14 +20,14 @@
  *      which complies with the strict Content Security Policy (CSP).
  */
 
-import { SupportedCurrency } from './types';
+import { SupportedCurrency } from '../types';
 import {
   decryptField,
   decryptFieldWithKey,
   encryptField,
   getDeviceMasterKey,
   isVaultLocked
-} from './vaultSecurity';
+} from '../security/vaultSecurity';
 
 // Dedicated encrypted storage keys
 export const ENCRYPTED_STORAGE_KEY = 'vibe_encrypted_gemini_api_key';

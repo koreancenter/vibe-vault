@@ -16,13 +16,13 @@ import {
 } from './financialParser';
 import { assertCloudScanSource } from './scanValidation';
 import { generateSecureId } from './identifiers';
-import { isLocalLLMReady } from './webllmManager';
+import { isLocalLLMReady } from './ai/webllmManager';
 import { 
   saveAssetAccount, 
   getAllAssetAccounts, 
   executeLoanRepaymentSplit, 
   executeReceivableRecovery
-} from './db';
+} from './storage/db';
 import {
   AIEngineConfig,
 } from './utils';
@@ -31,7 +31,7 @@ import {
   sanitizeApiKey,
   redactSensitiveKey,
   directGeminiReceiptOCR
-} from './geminiKeyManager';
+} from './ai/geminiKeyManager';
 import { 
   differenceInDays
 } from 'date-fns';

@@ -170,5 +170,13 @@ describe('i18n System Architecture', () => {
       expect(translations.ja.placeholder_ledger).toContain('ランチ');
       expect(translations.eu.placeholder_ledger).toContain('Lunch €15');
     });
+
+    it('enforces exact key parity across all locale dictionaries (ko, en, ja, eu)', () => {
+      const enKeys = Object.keys(translations.en).sort();
+      for (const locale of locales) {
+        const localeKeys = Object.keys(translations[locale]).sort();
+        expect(localeKeys, `Key mismatch in locale "${locale}"`).toEqual(enKeys);
+      }
+    });
   });
 });

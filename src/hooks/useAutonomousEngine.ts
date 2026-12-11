@@ -15,7 +15,7 @@ import {
   applyTheme,
   UserPreferences
 } from '../utils';
-import { detectBuiltInAI, isBuiltInAIReadySync } from '../builtInAI';
+import { detectBuiltInAI, isBuiltInAIReadySync } from '../ai/builtInAI';
 
 export interface UseAutonomousEngineOptions {
   transactions: Transaction[];

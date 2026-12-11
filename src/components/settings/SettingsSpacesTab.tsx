@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { generateSecureId } from '../../identifiers';
-import { getSpaces, createSpace, deleteSpace, DEFAULT_SPACE } from '../../db';
+import { getSpaces, createSpace, deleteSpace, DEFAULT_SPACE } from '../../storage/db';
 import { LedgerSpace, SupportedCurrency } from '../../types';
 import { useI18n } from '../../i18n';
 

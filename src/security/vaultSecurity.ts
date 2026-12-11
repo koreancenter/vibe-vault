@@ -11,8 +11,8 @@
  */
 
 import { openDB, IDBPDatabase } from 'idb';
-import { Transaction, AssetAccount, DebtItem } from './types';
-import { sanitizeCacheStorage } from './usePWAInstall';
+import { Transaction, AssetAccount, DebtItem } from '../types';
+import { sanitizeCacheStorage } from '../hooks/usePWAInstall';
 import {
   clearInMemoryApiKey, 
   clearSecureGeminiApiKey,
@@ -20,7 +20,7 @@ import {
   getInMemoryApiKey, 
   loadSecureGeminiApiKey,
   setSecureGeminiApiKey,
-} from './geminiKeyManager';
+} from '../ai/geminiKeyManager';
 
 // Storage constants
 const KEYSTORE_DB_NAME = 'vibe-vault-keystore';
@@ -236,7 +236,7 @@ export async function getDeviceMasterKey(): Promise<CryptoKey> {
 async function rotateVaultDataKey(targetKey: CryptoKey, targetKeyId: string, sourceKeys: CryptoKey[]): Promise<void> {
   if (!vaultKeyMigrationHandler) {
     try {
-      const dbModule = await import('./db');
+      const dbModule = await import('../storage/db');
       if (!vaultKeyMigrationHandler && typeof dbModule.migrateVaultDataKey === 'function') {
         vaultKeyMigrationHandler = dbModule.migrateVaultDataKey;
       }

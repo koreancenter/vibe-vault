@@ -8,7 +8,7 @@ import {
   Transaction,
   UnencryptedBackupPayloadV2,
   VaultSnapshotV3,
-} from './types';
+} from '../types';
 import {
   DEFAULT_SPACE,
   getAllAssetAccounts,
@@ -23,7 +23,7 @@ import {
   replaceAllTransactions,
   saveSubscriptions,
 } from './db';
-import { mergeTransactionsDeduplicated } from './cryptoBackup';
+import { mergeTransactionsDeduplicated } from '../security/cryptoBackup';
 import {
   applyTheme,
   getCategoryBudgets,
@@ -35,9 +35,9 @@ import {
   saveUserAssets,
   saveUserPreferences,
   UserPreferences,
-} from './utils';
-import { applySeasonTheme } from './seasonTheme';
-import { generateSecureId } from './identifiers';
+} from '../utils';
+import { applySeasonTheme } from '../seasonTheme';
+import { generateSecureId } from '../identifiers';
 
 export const VAULT_SNAPSHOT_VERSION = '3.0' as const;
 export const VAULT_SNAPSHOT_FORMAT = 'vibe-backup-v3' as const;

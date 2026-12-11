@@ -3,7 +3,7 @@ import {
   FinancialQueryParameters,
   SupportedCurrency,
   TransactionType,
-} from './types';
+} from '../types';
 
 /**
  * Chrome Built-in AI (Prompt API / `LanguageModel`) Auto-Detection & On-Device Inference

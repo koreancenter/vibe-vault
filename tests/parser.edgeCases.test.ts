@@ -1,4 +1,4 @@
-import type { Transaction } from './types';
+import type { Transaction } from '../src/types';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import {
   planPeerDebtUpdate,
@@ -9,7 +9,7 @@ import {
   parseFinancialInputDeterministically,
   parseFinancialTextWithGeminiFallback,
   parseKoreanAmount
-} from './financialParser';
+} from '../src/financialParser';
 
 describe('P2: 한글 숫자 / 자기정정 / 타인 결제 / 대여', () => {
   beforeAll(() => {

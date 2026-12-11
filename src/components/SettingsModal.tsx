@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Lock, LogOut, Check } from 'lucide-react';
 import { getUserPreferences, saveAIEngineConfig } from '../utils';
-import { sanitizeApiKey, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../geminiKeyManager';
-import { hasVaultPin, lockVault } from '../vaultSecurity';
+import { sanitizeApiKey, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../ai/geminiKeyManager';
+import { hasVaultPin, lockVault } from '../security/vaultSecurity';
 import { SupportedCurrency, LedgerSpace } from '../types';
 import { SmartAssetSetup } from './SmartAssetSetup';
 import { LegalNoticeModal } from './LegalNoticeModal';

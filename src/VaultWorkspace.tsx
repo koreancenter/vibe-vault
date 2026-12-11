@@ -28,7 +28,7 @@ import {
   deletePendingScan,
   notifyVaultDataChanged,
   getAllAssetAccounts,
-} from './db';
+} from './storage/db';
 
 // Architectural Domain Custom Hooks
 import { useTransactions } from './hooks/useTransactions';
@@ -60,8 +60,8 @@ import {
   hasVaultPin,
   unlockVault,
   subscribeVaultLock,
-} from './vaultSecurity';
-import { destroyBuiltInAISession } from './builtInAI';
+} from './security/vaultSecurity';
+import { destroyBuiltInAISession } from './ai/builtInAI';
 import { useI18n, DEFAULT_CURRENCY_BY_LANGUAGE } from './i18n';
 
 // Dynamic Code-Split Components (Secondary Tabs & Modals)

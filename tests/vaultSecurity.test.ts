@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type * as VaultSecurityModule from '../src/vaultSecurity';
-import type * as DatabaseModule from '../src/db';
-import type * as GeminiKeyManagerModule from '../src/geminiKeyManager';
+import type * as VaultSecurityModule from '../src/security/vaultSecurity';
+import type * as DatabaseModule from '../src/storage/db';
+import type * as GeminiKeyManagerModule from '../src/ai/geminiKeyManager';
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -37,9 +37,9 @@ describe('Vault field encryption and key rotation', () => {
       })
     });
 
-    vault = await import('../src/vaultSecurity');
-    database = await import('../src/db');
-    keyManager = await import('../src/geminiKeyManager');
+    vault = await import('../src/security/vaultSecurity');
+    database = await import('../src/storage/db');
+    keyManager = await import('../src/ai/geminiKeyManager');
   });
 
   it('fails closed and atomically migrates financial records and API keys across PIN transitions', async () => {
@@ -232,7 +232,7 @@ describe('Vault field encryption and key rotation', () => {
 
   it('bootstraps migration handler lazily on cold-boot guest unlock before db.ts is imported', async () => {
     vi.resetModules();
-    const freshVault = await import('../src/vaultSecurity');
+    const freshVault = await import('../src/security/vaultSecurity');
     const result = await freshVault.unlockVault();
     expect(result.success).toBe(true);
     expect(freshVault.isVaultLocked()).toBe(false);
