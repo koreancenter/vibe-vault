@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DEVELOPED_APPS, FAMILY_SITES, OPERATOR_INFO } from '../siteLinks';
 import { BaseModal, Button } from './ui';
 
@@ -139,6 +139,7 @@ export const LegalNoticeModal: React.FC<LegalNoticeModalProps> = ({
   initialTab = 'privacy' as LegalNoticeTab,
 }) => {
   const [activeTab, setActiveTab] = useState<ResolvedTab>(() => resolveInitialTab(initialTab));
+  const tabRefs = useRef<Partial<Record<ResolvedTab, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     if (isOpen) {
@@ -146,16 +147,32 @@ export const LegalNoticeModal: React.FC<LegalNoticeModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    tabRefs.current[activeTab]?.scrollIntoView?.({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [isOpen, activeTab]);
+
   const currentMeta = TAB_ITEMS.find((t) => t.id === activeTab) || TAB_ITEMS[0];
 
   const subHeader = (
-    <div className="px-6 py-3 border-b border-white/10 overflow-x-auto scrollbar-none">
-      <div className="flex items-center gap-1.5 min-w-max" role="tablist" aria-label="정책 및 약관 메뉴">
+    <div className="relative border-b border-white/10">
+      <div
+        className="flex items-center overflow-x-auto scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap gap-4 pl-5 pr-10 sm:px-6 py-3"
+        role="tablist"
+        aria-label="정책 및 약관 메뉴"
+      >
         {TAB_ITEMS.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={isActive}
@@ -171,6 +188,10 @@ export const LegalNoticeModal: React.FC<LegalNoticeModalProps> = ({
           );
         })}
       </div>
+      <div
+        aria-hidden="true"
+        className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#090A0D] to-transparent"
+      />
     </div>
   );
 

@@ -147,7 +147,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
             <span className="font-mono text-[11px] text-neutral-400 tabular-nums">v0.1.2</span>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5" role="group" aria-label={isKo ? '사계절 테마' : 'Season Theme'}>
+            <div className="hidden sm:flex items-center gap-1.5" role="group" aria-label={isKo ? '사계절 테마' : 'Season Theme'}>
               {SEASON_THEMES.map((item) => (
                 <button
                   key={item.id} id={`welcome-season-${item.id}`} type="button" onClick={() => selectSeason(item.id)}
@@ -158,17 +158,17 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
                 />
               ))}
             </div>
-            <div className="flex items-center border-l border-white/[0.1] pl-3 gap-1">
+            <div className="flex items-center sm:border-l sm:border-white/[0.1] sm:pl-3 gap-1">
               {(['ko', 'en'] as const).map((code) => (
                 <button key={code} id={`welcome-lang-${code}`} type="button" onClick={() => setLanguage(code)}
-                  className={`px-2 py-1 rounded-md font-mono text-[11px] cursor-pointer ${language === code ? 'bg-white/[0.12] text-white font-semibold' : 'text-neutral-400 hover:text-white'}`}>
+                  className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center px-2.5 sm:px-2 py-1 rounded-md font-mono text-[11px] cursor-pointer ${language === code ? 'bg-white/[0.12] text-white font-semibold' : 'text-neutral-400 hover:text-white'}`}>
                   {code.toUpperCase()}
                 </button>
               ))}
             </div>
             {revisit && (
               <button id="welcome-logout-btn" type="button" onClick={() => (isPinSet ? handleLock() : setGuestExitOpen(true))}
-                className="h-8 px-3 rounded-lg border border-white/[0.12] text-xs text-neutral-300 hover:text-white hover:bg-white/[0.06] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-white/[0.12] text-xs text-neutral-300 hover:text-white hover:bg-white/[0.06] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 {isPinSet ? <Lock size={12} /> : <LogOut size={12} />}
                 <span>{isPinSet ? t('lock_vault') : (isKo ? '게스트 종료' : 'Exit Guest')}</span>
               </button>
