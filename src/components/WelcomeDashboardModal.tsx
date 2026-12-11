@@ -14,6 +14,7 @@ import { LocalVaultAuthModal } from './LocalVaultAuthModal';
 import { SEASON_THEMES, type SeasonThemeId, applySeasonTheme, getStoredSeasonTheme, SEASON_CHANGE_EVENT } from '../seasonTheme';
 
 const LegalNoticeModal = lazyWithRetry(() => import('./LegalNoticeModal').then((m) => ({ default: m.LegalNoticeModal })));
+const DeveloperInfoModal = lazyWithRetry(() => import('./DeveloperInfoModal').then((m) => ({ default: m.DeveloperInfoModal })));
 
 export interface WelcomeDashboardModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ const POLICIES: [LegalNoticeTab, string, string][] = [
   ['privacy', '개인정보처리방침', 'Privacy'],
   ['terms', '이용약관', 'Terms'],
   ['licenses', '오픈소스', 'Licenses'],
+  ['community', '커뮤니티 규약', 'Community'],
   ['cookies', '쿠키 정책', 'Cookies'],
 ];
 
@@ -60,6 +62,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
   const [bioEnabled, setBioEnabled] = useState(() => isBiometricUnlockEnabled());
   const [season, setSeason] = useState<SeasonThemeId>(() => getStoredSeasonTheme());
   const [legal, setLegal] = useState<{ open: boolean; tab: LegalNoticeTab }>({ open: false, tab: 'privacy' });
+  const [devInfoOpen, setDevInfoOpen] = useState(false);
 
   useEffect(() => {
     const onSeason = (e: Event) => { const next = (e as CustomEvent<SeasonThemeId>).detail; if (next) setSeason(next); };
@@ -241,14 +244,35 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
 
         <footer id="welcome-footer" className="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-neutral-400">
           <p className="font-mono text-[11px]">
-            © 2026 Vibe Vault · <a href="https://nettodot.org" target="_blank" rel="noopener noreferrer" className="text-neutral-300 hover:text-white underline underline-offset-2 decoration-white/20">Net to Dot Movement</a>
+            © 2026 Vibe Vault ·{' '}
+            <a
+              href="https://nettodot.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-neutral-300 hover:text-white underline underline-offset-2 decoration-white/20"
+            >
+              Net-to-Dot Movement
+            </a>
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             {POLICIES.map(([tab, ko, en]) => (
-              <button key={tab} type="button" onClick={() => setLegal({ open: true, tab })} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setLegal({ open: true, tab })}
+                className="text-[11px] text-neutral-400 hover:text-white cursor-pointer transition-colors"
+              >
                 {isKo ? ko : en}
               </button>
             ))}
+            <button
+              id="welcome-developer-info-btn"
+              type="button"
+              onClick={() => setDevInfoOpen(true)}
+              className="text-[11px] text-neutral-300 hover:text-white cursor-pointer transition-colors"
+            >
+              {isKo ? '개발자 정보' : 'Developer Info'}
+            </button>
           </div>
         </footer>
       </div>
@@ -275,6 +299,11 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
       {legal.open && (
         <LazyErrorBoundary><Suspense fallback={null}>
           <LegalNoticeModal isOpen={legal.open} onClose={() => setLegal((s) => ({ ...s, open: false }))} initialTab={legal.tab} />
+        </Suspense></LazyErrorBoundary>
+      )}
+      {devInfoOpen && (
+        <LazyErrorBoundary><Suspense fallback={null}>
+          <DeveloperInfoModal isOpen={devInfoOpen} onClose={() => setDevInfoOpen(false)} />
         </Suspense></LazyErrorBoundary>
       )}
     </div>

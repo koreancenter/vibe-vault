@@ -1,14 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Check, 
-  Layers, 
-  ChevronRight, 
-  ChevronLeft
-} from 'lucide-react';
+import { Check, Layers, ChevronRight, ChevronLeft } from 'lucide-react';
 import { Transaction } from '../types';
 import { STANDARD_CATEGORIES } from '../utils';
 import { useI18n } from '../i18n';
+import { BaseModal, Badge, Button } from './ui';
 
 interface ManualCategoryModalProps {
   isOpen: boolean;
@@ -24,8 +19,7 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
   pendingTransactions,
   onConfirm,
   onCancel,
-  theme = 'dark',
-  currencySymbol = '₩'
+  currencySymbol = '₩',
 }) => {
   const { t, getLocalizedCategory, getLocalizedPaymentMethod, getLocalizedTransactionType } = useI18n();
   const [items, setItems] = useState<Transaction[]>([]);
@@ -34,27 +28,28 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
 
   useEffect(() => {
     if (isOpen && pendingTransactions.length > 0) {
-      setItems(pendingTransactions.map(tx => ({
-        ...tx,
-        category: tx.category === 'Uncategorized' ? '' : tx.category
-      })));
+      setItems(
+        pendingTransactions.map((tx) => ({
+          ...tx,
+          category: tx.category === 'Uncategorized' ? '' : tx.category,
+        }))
+      );
       setCurrentIndex(0);
       setCustomCategoryInput('');
     }
   }, [isOpen, pendingTransactions]);
 
-  if (!isOpen || items.length === 0) return null;
-
   const currentTx = items[currentIndex];
   const totalCount = items.length;
   const isLast = currentIndex === totalCount - 1;
+  const selectedCategory = currentTx?.category || '';
 
   const handleSelectCategory = (catKey: string) => {
-    setItems(prev => {
+    setItems((prev) => {
       const updated = [...prev];
       updated[currentIndex] = {
         ...updated[currentIndex],
-        category: catKey
+        category: catKey,
       };
       return updated;
     });
@@ -65,150 +60,155 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
     e.preventDefault();
     if (!customCategoryInput.trim()) return;
     const cat = customCategoryInput.trim();
-    setItems(prev => {
+    setItems((prev) => {
       const updated = [...prev];
       updated[currentIndex] = {
         ...updated[currentIndex],
-        category: cat
+        category: cat,
       };
       return updated;
     });
   };
 
   const handleNextOrSave = () => {
-    const finalItems = items.map(t => ({
-      ...t,
-      category: t.category.trim() ? t.category : 'Uncategorized'
+    const finalItems = items.map((item) => ({
+      ...item,
+      category: item.category.trim() ? item.category : 'Uncategorized',
     }));
 
     if (isLast) {
       onConfirm(finalItems);
     } else {
-      setCurrentIndex(prev => prev + 1);
+      setCurrentIndex((prev) => prev + 1);
       setCustomCategoryInput('');
     }
   };
 
   const handlePrev = () => {
     if (currentIndex > 0) {
-      setCurrentIndex(prev => prev - 1);
+      setCurrentIndex((prev) => prev - 1);
       setCustomCategoryInput('');
     }
   };
 
-  const selectedCategory = currentTx?.category || '';
+  const subHeader =
+    totalCount > 1 ? (
+      <div className="px-6 py-2.5 border-b border-white/10 flex items-center justify-between text-xs font-medium bg-white/[0.02] text-neutral-300">
+        <span className="flex items-center gap-1.5">
+          <Layers size={13} className="text-sky-400" />
+          <span>{t('item_progress', { current: currentIndex + 1, total: totalCount })}</span>
+        </span>
+        <div className="flex gap-1">
+          {items.map((_, idx) => (
+            <span
+              key={idx}
+              className={`h-1.5 rounded-full transition-all ${
+                idx === currentIndex
+                  ? 'bg-sky-400 w-4'
+                  : idx < currentIndex
+                  ? 'bg-sky-400/40 w-1.5'
+                  : 'bg-white/15 w-1.5'
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+    ) : undefined;
+
+  const footer = (
+    <div className="flex items-center justify-between gap-2.5">
+      {totalCount > 1 && currentIndex > 0 ? (
+        <Button variant="secondary" size="md" onClick={handlePrev} leftIcon={<ChevronLeft size={15} />}>
+          {t('previous')}
+        </Button>
+      ) : (
+        <Button variant="secondary" size="md" onClick={onCancel}>
+          {t('cancel')}
+        </Button>
+      )}
+
+      <Button
+        id="manual-category-confirm-btn"
+        variant="primary"
+        size="md"
+        className="flex-1"
+        onClick={handleNextOrSave}
+        leftIcon={isLast ? <Check size={15} /> : undefined}
+        rightIcon={!isLast ? <ChevronRight size={15} /> : undefined}
+      >
+        {isLast
+          ? totalCount > 1
+            ? t('save_all_transactions', { total: totalCount })
+            : t('save_with_selected_category')
+          : t('next_item', { current: currentIndex + 2, total: totalCount })}
+      </Button>
+    </div>
+  );
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
-      onClick={onCancel}
+    <BaseModal
+      isOpen={isOpen && Boolean(currentTx)}
+      onClose={onCancel}
+      title={t('manual_category_title')}
+      subtitle={t('manual_category_desc')}
+      closeLabel={t('cancel')}
+      closeButtonId="manual-category-cancel-btn"
+      size="md"
+      panelClassName="max-w-md"
+      subHeader={subHeader}
+      footer={footer}
+      bodyClassName="space-y-5"
     >
-      <div 
-        className="w-full max-w-md rounded-3xl border shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden animate-in slide-in-from-bottom-6 duration-200 transition-colors bg-[#0E1524]/95 border-white/10 text-slate-100 antialiased"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Mobile drag handle */}
-        <div className="w-12 h-1 rounded-full mx-auto mt-2.5 mb-1 sm:hidden shrink-0 bg-white/20" />
-
-        {/* Top Header */}
-        <div className="flex justify-between items-center px-6 py-5 border-b shrink-0 transition-colors border-white/10 bg-white/[0.02]">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight text-white">
-              {t('manual_category_title')}
-            </h2>
-            <p className="text-xs mt-0.5 text-neutral-300">
-              {t('manual_category_desc')}
-            </p>
-          </div>
-
-          <button 
-            id="manual-category-cancel-btn"
-            onClick={onCancel} 
-            className="w-9 h-9 flex items-center justify-center rounded-2xl border transition-colors cursor-pointer text-[#94A3B8] hover:text-white bg-white/[0.04] border-white/10 hover:bg-white/10"
-            aria-label={t('cancel')}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Multi-item Progress Indicator */}
-        {totalCount > 1 && (
-          <div className="px-6 py-2 border-b flex items-center justify-between text-xs font-semibold bg-black/30 border-white/5 text-slate-300">
-            <span className="flex items-center gap-1.5">
-              <Layers size={13} className="text-sky-500" />
-              <span>{t('item_progress', { current: currentIndex + 1, total: totalCount })}</span>
-            </span>
-            <div className="flex gap-1">
-              {items.map((_, idx) => (
-                <span 
-                  key={idx}
-                  className={`w-2 h-2 rounded-full transition-all ${
-                    idx === currentIndex 
-                      ? 'bg-[#38bdf8] w-4' 
-                      : idx < currentIndex
-                        ? 'bg-[#38bdf8]/40'
-                        : 'bg-slate-700'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Transaction Summary Card */}
-        <div className="px-6 pt-6 pb-2">
-          <div className="p-4 rounded-2xl border transition-colors bg-white/[0.03] border-white/10">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full inline-block mb-1.5 ${
-                  currentTx.type === 'INCOME'
-                    ? 'bg-blue-500/20 text-blue-400'
-                    : currentTx.type === 'TRANSFER'
-                    ? 'bg-purple-500/20 text-purple-400'
-                    : currentTx.type === 'SETTLEMENT'
-                    ? 'bg-sky-500/20 text-sky-300'
-                    : 'bg-white/10 text-neutral-300'
-                }`}>
+      {currentTx && (
+        <>
+          {/* Transaction Summary */}
+          <div className="pb-4 border-b border-white/10 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <Badge
+                  variant={
+                    currentTx.type === 'INCOME'
+                      ? 'accent'
+                      : currentTx.type === 'SETTLEMENT'
+                      ? 'success'
+                      : 'default'
+                  }
+                >
                   {getLocalizedTransactionType(currentTx.type)}
-                </span>
-                <h3 className="text-base font-bold truncate text-white">
+                </Badge>
+                <h3 className="text-base font-semibold truncate text-white">
                   {currentTx.description || '-'}
                 </h3>
                 {(currentTx.paymentMethod || currentTx.type === 'INCOME') && (
-                  <p className="text-xs mt-0.5 text-slate-400">
+                  <p className="text-xs text-neutral-400">
                     {getLocalizedPaymentMethod(currentTx.paymentMethod, currentTx.type)}
                   </p>
                 )}
               </div>
               <div className="text-right shrink-0">
-                <span className={`text-lg font-extrabold tracking-tight ${
-                  currentTx.type === 'INCOME' 
-                    ? 'text-blue-400'
-                    : 'text-white'
-                }`}>
-                  {currentTx.type === 'EXPENSE' && currentTx.amount >= 0 ? '-' : '+'}{currencySymbol}{Math.abs(currentTx.amount ?? 0).toLocaleString()}
+                <span
+                  className={`text-lg font-semibold tabular-nums tracking-tight ${
+                    currentTx.type === 'INCOME' ? 'text-sky-400' : 'text-white'
+                  }`}
+                >
+                  {currentTx.type === 'EXPENSE' && currentTx.amount >= 0 ? '-' : '+'}
+                  {currencySymbol}
+                  {Math.abs(currentTx.amount ?? 0).toLocaleString()}
                 </span>
               </div>
             </div>
 
-            {/* Currently Selected Category Status */}
-            <div className="mt-3 pt-3 border-t flex items-center justify-between text-xs border-white/10">
-              <span className="text-slate-400">{t('selected_category_label')}</span>
-              <span className={`font-bold px-2.5 py-0.5 rounded-lg border ${
-                selectedCategory 
-                  ? 'bg-[#38bdf8]/15 border-[#38bdf8]/30 text-[#38bdf8]'
-                  : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-              }`}>
+            <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.06]">
+              <span className="text-neutral-400">{t('selected_category_label')}</span>
+              <Badge variant={selectedCategory ? 'accent' : 'warning'}>
                 {selectedCategory ? getLocalizedCategory(selectedCategory) : t('please_select_category')}
-              </span>
+              </Badge>
             </div>
           </div>
-        </div>
 
-        {/* Category Picker Grid */}
-        <div className="flex-1 p-6 overflow-y-auto space-y-4 scrollbar-none">
+          {/* Standard Categories Picker */}
           <div>
-            <label className="text-xs font-bold block mb-2 text-slate-300">
+            <label className="text-xs font-medium block mb-2.5 text-neutral-300">
               {t('standard_categories_select')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -219,16 +219,18 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
                     key={cat.key}
                     type="button"
                     onClick={() => handleSelectCategory(cat.key)}
-                    className={`p-3 rounded-2xl border text-left flex items-center gap-2.5 transition-all active:scale-95 cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer ${
                       isSelected
-                        ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-white ring-2 ring-[#38bdf8]/40 font-bold shadow-md shadow-[#38bdf8]/10'
-                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/20 hover:bg-white/[0.08]'
+                        ? 'bg-sky-400/15 border-sky-400/60 text-white font-semibold'
+                        : 'bg-white/[0.02] border-white/10 text-neutral-300 hover:border-white/25 hover:bg-white/[0.05]'
                     }`}
                   >
-                    <span className="text-xl shrink-0">{cat.emoji}</span>
+                    <span className="text-lg shrink-0">{cat.emoji}</span>
                     <div className="min-w-0">
-                      <span className="text-xs font-semibold block truncate">{getLocalizedCategory(cat.key)}</span>
-                      <span className="text-[10px] block truncate text-slate-400">
+                      <span className="text-xs font-medium block truncate">
+                        {getLocalizedCategory(cat.key)}
+                      </span>
+                      <span className="text-[10px] block truncate text-neutral-500">
                         {cat.key}
                       </span>
                     </div>
@@ -239,8 +241,8 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
           </div>
 
           {/* Custom Category Input */}
-          <div className="p-3 rounded-2xl border bg-white/[0.02] border-white/10">
-            <span className="text-xs font-bold block mb-1.5 text-slate-300">
+          <div className="pt-4 border-t border-white/10">
+            <span className="text-xs font-medium block mb-2 text-neutral-300">
               {t('custom_category_input')}
             </span>
             <form onSubmit={handleCustomCategorySubmit} className="flex gap-2">
@@ -249,60 +251,20 @@ export const ManualCategoryModal: React.FC<ManualCategoryModalProps> = ({
                 value={customCategoryInput}
                 onChange={(e) => setCustomCategoryInput(e.target.value)}
                 placeholder={t('placeholder_custom_category')}
-                className="flex-1 border rounded-xl px-3 py-2 text-xs outline-none focus:border-sky-500 transition-colors bg-slate-900 border-white/10 text-white placeholder:text-slate-400"
+                className="flex-1 h-9 border rounded-xl px-3 text-xs outline-none focus:border-white/30 transition-colors bg-white/[0.03] border-white/10 text-white placeholder:text-neutral-500"
               />
-              <button
+              <Button
                 type="submit"
+                variant="secondary"
+                size="sm"
                 disabled={!customCategoryInput.trim()}
-                className="px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 disabled:opacity-40 cursor-pointer bg-white/10 hover:bg-white/20 text-white"
               >
                 {t('apply')}
-              </button>
+              </Button>
             </form>
           </div>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="px-6 py-4 border-t shrink-0 flex items-center justify-between gap-3 bg-black/30 border-white/10">
-          {totalCount > 1 && currentIndex > 0 ? (
-            <button
-              type="button"
-              onClick={handlePrev}
-              className="h-11 px-4 rounded-2xl border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10"
-            >
-              <ChevronLeft size={16} />
-              <span>{t('previous')}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="h-11 px-4 rounded-2xl border text-xs font-semibold transition-all cursor-pointer border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/10"
-            >
-              {t('cancel')}
-            </button>
-          )}
-
-          <button
-            id="manual-category-confirm-btn"
-            type="button"
-            onClick={handleNextOrSave}
-            className="flex-1 h-11 px-5 rounded-2xl bg-white hover:bg-neutral-200 active:scale-95 text-neutral-950 font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
-          >
-            {isLast ? (
-              <>
-                <Check size={16} />
-                <span>{totalCount > 1 ? t('save_all_transactions', { total: totalCount }) : t('save_with_selected_category')}</span>
-              </>
-            ) : (
-              <>
-                <span>{t('next_item', { current: currentIndex + 2, total: totalCount })}</span>
-                <ChevronRight size={16} />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </BaseModal>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Lock, LogOut, Check } from 'lucide-react';
+import { Lock, LogOut, Check } from 'lucide-react';
 import { getUserPreferences, saveAIEngineConfig } from '../utils';
 import { sanitizeApiKey, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../geminiKeyManager';
 import { hasVaultPin, lockVault } from '../vaultSecurity';
@@ -11,6 +11,7 @@ import { SettingsSpacesTab } from './settings/SettingsSpacesTab';
 import { SettingsAITab, AIEngineDraft } from './settings/SettingsAITab';
 import { SettingsPreferencesTab } from './settings/SettingsPreferencesTab';
 import { SettingsDataTab } from './settings/SettingsDataTab';
+import { BaseModal, Button } from './ui';
 import { useI18n } from '../i18n';
 
 export type SettingsTabKey = 'assets' | 'spaces' | 'engine' | 'preferences' | 'privacy';
@@ -108,131 +109,170 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
   const exitLabel = isPinSet ? t('lock_vault') : (language === 'ko' ? '게스트 종료' : 'Exit Guest');
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200" onClick={onClose}>
-      <div
-        className="w-full max-w-lg sm:max-w-xl md:max-w-2xl h-[680px] max-h-[88vh] bg-[var(--surface-panel)] border border-[var(--surface-subtle-border)] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-white antialiased transition-colors"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-white/[0.06] flex items-center justify-between shrink-0">
-          <h2 className="text-base font-bold tracking-tight text-white">{t('settings')}</h2>
-          <button type="button" onClick={onClose} title={t('close')} aria-label={t('close')} className="p-1.5 -mr-1 rounded-full text-neutral-200 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer">
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* 5-Tab Bar */}
-        <div className="px-2.5 sm:px-6 pt-2 border-b border-white/[0.06] shrink-0">
-          <div role="tablist" aria-label={t('settings')} className="flex items-center justify-between sm:justify-start sm:gap-2 whitespace-nowrap">
-            {SETTINGS_TABS.map((tab) => {
-              const isSelected = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  id={tab.id}
-                  role="tab"
-                  aria-selected={isSelected}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`text-[11px] sm:text-xs text-center transition-colors relative whitespace-nowrap shrink-0 px-1.5 sm:px-3 pb-2.5 cursor-pointer border-b-2 ${
-                    isSelected ? 'border-[var(--color-accent)] text-white font-semibold' : 'border-transparent text-neutral-200 hover:text-white font-medium'
-                  }`}
-                >
-                  {language === 'ko' ? t(tab.i18nKey) : (
-                    <>
-                      <span className="sm:hidden">{tab.shortEn}</span>
-                      <span className="hidden sm:inline">{t(tab.i18nKey)}</span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Status Banner */}
-        {statusMessage && (
-          <div className={`mx-6 mt-3 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between shrink-0 ${
-            statusMessage.type === 'success'
-              ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-200'
-              : 'bg-white/[0.04] border border-white/[0.08] text-neutral-100'
-          }`}>
-            <span className="truncate">{statusMessage.text}</span>
-            <button type="button" onClick={() => setStatusMessage(null)} aria-label={t('close')} className="ml-1 text-sm font-bold text-neutral-200 hover:text-white cursor-pointer">×</button>
-          </div>
-        )}
-
-        {/* Active Tab Viewport */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4 scrollbar-none text-sm">
-          {activeTab === 'assets' && (
-            <div className="space-y-4 animate-in fade-in duration-150">
-              <SmartAssetSetup theme="dark" currentCurrency={currentCurrency} initialSubTab={subTab} onAssetsUpdated={onDataChanged} />
-            </div>
-          )}
-          {activeTab === 'spaces' && (
-            <SettingsSpacesTab
-              spaces={spaces} activeSpaceId={activeSpaceId} defaultCurrency={currentCurrency}
-              onSelectSpace={onSelectSpace} onDeleteSpace={onDeleteSpace} onOpenNewSpace={onOpenNewSpace}
-              onDataChanged={onDataChanged} onStatusMessage={setStatusMessage}
-            />
-          )}
-          {activeTab === 'engine' && (
-            <SettingsAITab initialDraft={aiDraftRef.current} onDraftChange={handleAIDraftChange} onStatusMessage={setStatusMessage} />
-          )}
-          {activeTab === 'preferences' && (
-            <SettingsPreferencesTab onCurrencyChanged={setCurrentCurrency} onDataChanged={onDataChanged} />
-          )}
-          {activeTab === 'privacy' && (
-            <SettingsDataTab
-              onClose={onClose} isPinSet={isPinSet} onPinChanged={setIsPinSet}
-              openPinSetupSignal={openPinSetupSignal} setLegalOpen={setLegalOpen}
-              onDataChanged={onDataChanged} onDataReset={onDataReset} onStatusMessage={setStatusMessage}
-            />
-          )}
-        </div>
-
-        {/* Sticky Footer */}
-        <div className="px-6 py-3.5 border-t border-white/[0.06] bg-[var(--surface-nav)] flex flex-col gap-2.5 shrink-0">
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => { if (isPinSet) { onClose(); lockVault(); } else setShowGuestExitConfirm(true); }}
-              title={exitLabel}
-              aria-label={exitLabel}
-              className="h-9 px-3 rounded-xl font-medium text-xs transition-all flex items-center gap-1.5 active:scale-95 border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-white shrink-0 cursor-pointer whitespace-nowrap"
-            >
-              {isPinSet ? <Lock size={13} className="shrink-0 text-neutral-100" /> : <LogOut size={13} className="shrink-0 text-amber-200" />}
-              <span>{exitLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveAll}
-              className="bg-[var(--color-accent)] text-[var(--color-accent-contrast)] hover:bg-[var(--color-accent-hover)] font-semibold rounded-xl px-4 py-2 text-xs transition-all active:scale-95 flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer whitespace-nowrap"
-            >
-              <Check size={14} />
-              <span>{t('save_settings')}</span>
-            </button>
-          </div>
-          <p className="text-center font-mono text-[10px] text-neutral-400">
-            © 2026 Vibe Vault. A proud initiative of the{' '}
-            <a href="https://nettodot.org" target="_blank" rel="noopener noreferrer" className="text-neutral-300 hover:text-sky-400 transition-colors underline underline-offset-2 decoration-white/20">
-              Net to Dot Movement
-            </a>.
-          </p>
+  const subHeader = (
+    <>
+      {/* 5-Tab Bar */}
+      <div className="px-2.5 sm:px-6 pt-2 border-b border-white/10">
+        <div role="tablist" aria-label={t('settings')} className="flex items-center justify-between sm:justify-start sm:gap-2 whitespace-nowrap">
+          {SETTINGS_TABS.map((tab) => {
+            const isSelected = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                id={tab.id}
+                role="tab"
+                aria-selected={isSelected}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`text-[11px] sm:text-xs text-center transition-colors relative whitespace-nowrap shrink-0 px-1.5 sm:px-3 pb-2.5 cursor-pointer border-b-2 ${
+                  isSelected
+                    ? 'border-[var(--color-accent)] text-white font-semibold'
+                    : 'border-transparent text-neutral-400 hover:text-white font-medium'
+                }`}
+              >
+                {language === 'ko' ? t(tab.i18nKey) : (
+                  <>
+                    <span className="sm:hidden">{tab.shortEn}</span>
+                    <span className="hidden sm:inline">{t(tab.i18nKey)}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      {/* Status Banner */}
+      {statusMessage && (
+        <div
+          className={`mx-6 mt-3 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between ${
+            statusMessage.type === 'success'
+              ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-200'
+              : 'bg-white/[0.04] border border-white/10 text-neutral-100'
+          }`}
+        >
+          <span className="truncate">{statusMessage.text}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            aria-label={t('close')}
+            className="ml-2 text-sm font-bold text-neutral-300 hover:text-white cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const footer = (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            if (isPinSet) {
+              onClose();
+              lockVault();
+            } else {
+              setShowGuestExitConfirm(true);
+            }
+          }}
+          title={exitLabel}
+          aria-label={exitLabel}
+          leftIcon={
+            isPinSet ? (
+              <Lock size={13} className="text-neutral-200" />
+            ) : (
+              <LogOut size={13} className="text-amber-200" />
+            )
+          }
+        >
+          {exitLabel}
+        </Button>
+
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSaveAll}
+          leftIcon={<Check size={14} />}
+        >
+          {t('save_settings')}
+        </Button>
+      </div>
+      <p className="text-center font-mono text-[10px] text-neutral-500">
+        © 2026 Vibe Vault. A proud initiative of the{' '}
+        <a
+          href="https://nettodot.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-neutral-400 hover:text-sky-400 transition-colors underline underline-offset-2 decoration-white/20"
+        >
+          Net to Dot Movement
+        </a>.
+      </p>
+    </div>
+  );
+
+  return (
+    <>
+      <BaseModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={t('settings')}
+        closeLabel={t('close')}
+        size="xl"
+        zIndexClass="z-[100]"
+        panelClassName="h-[680px]"
+        subHeader={subHeader}
+        footer={footer}
+        bodyClassName="space-y-4 text-sm"
+      >
+        {activeTab === 'assets' && (
+          <div className="space-y-4 animate-in fade-in duration-150">
+            <SmartAssetSetup theme="dark" currentCurrency={currentCurrency} initialSubTab={subTab} onAssetsUpdated={onDataChanged} />
+          </div>
+        )}
+        {activeTab === 'spaces' && (
+          <SettingsSpacesTab
+            spaces={spaces} activeSpaceId={activeSpaceId} defaultCurrency={currentCurrency}
+            onSelectSpace={onSelectSpace} onDeleteSpace={onDeleteSpace} onOpenNewSpace={onOpenNewSpace}
+            onDataChanged={onDataChanged} onStatusMessage={setStatusMessage}
+          />
+        )}
+        {activeTab === 'engine' && (
+          <SettingsAITab initialDraft={aiDraftRef.current} onDraftChange={handleAIDraftChange} onStatusMessage={setStatusMessage} />
+        )}
+        {activeTab === 'preferences' && (
+          <SettingsPreferencesTab onCurrencyChanged={setCurrentCurrency} onDataChanged={onDataChanged} />
+        )}
+        {activeTab === 'privacy' && (
+          <SettingsDataTab
+            onClose={onClose} isPinSet={isPinSet} onPinChanged={setIsPinSet}
+            openPinSetupSignal={openPinSetupSignal} setLegalOpen={setLegalOpen}
+            onDataChanged={onDataChanged} onDataReset={onDataReset} onStatusMessage={setStatusMessage}
+          />
+        )}
+      </BaseModal>
 
       <GuestExitConfirmModal
         isOpen={showGuestExitConfirm}
         onClose={() => setShowGuestExitConfirm(false)}
-        onSetupPin={() => { setShowGuestExitConfirm(false); setActiveTab('privacy'); setOpenPinSetupSignal((n) => n + 1); }}
-        onConfirmExit={() => { setShowGuestExitConfirm(false); onClose(); lockVault(); }}
+        onSetupPin={() => {
+          setShowGuestExitConfirm(false);
+          setActiveTab('privacy');
+          setOpenPinSetupSignal((n) => n + 1);
+        }}
+        onConfirmExit={() => {
+          setShowGuestExitConfirm(false);
+          onClose();
+          lockVault();
+        }}
       />
       <LegalNoticeModal isOpen={legalOpen} onClose={() => setLegalOpen(false)} />
-    </div>
+    </>
   );
 };
