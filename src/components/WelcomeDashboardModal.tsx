@@ -42,7 +42,7 @@ const POLICIES: [LegalNoticeTab, string, string][] = [
   ['cookies', '쿠키 정책', 'Cookies'],
 ];
 
-const BTN_BASE = 'h-11 rounded-xl text-xs sm:text-sm transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0';
+const BTN_BASE = 'w-full sm:w-auto min-h-[48px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0';
 const BTN_PRI = `${BTN_BASE} px-5 bg-[var(--color-accent)] text-[var(--color-accent-contrast)] hover:bg-[var(--color-accent-hover)] disabled:opacity-40 font-semibold active:scale-[0.98]`;
 const BTN_SEC = `${BTN_BASE} px-4 border border-white/[0.16] bg-white/[0.04] hover:bg-white/[0.09] text-neutral-100 hover:text-white font-medium`;
 
@@ -184,7 +184,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
             </h1>
             <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-2xl">{t('welcome_manifesto')}</p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto">
               {revisit ? (
                 <>
                   <button type="button" onClick={() => { persistWelcomeSeen(); onClose(); }} className={BTN_PRI}>
@@ -254,13 +254,13 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
               Net-to-Dot Movement
             </a>
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="w-full sm:w-auto grid grid-cols-2 gap-x-4 gap-y-2.5 text-left sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2">
             {POLICIES.map(([tab, ko, en]) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setLegal({ open: true, tab })}
-                className="text-[11px] text-neutral-400 hover:text-white cursor-pointer transition-colors"
+                className="py-1.5 text-left text-[11px] text-neutral-400 hover:text-white cursor-pointer transition-colors"
               >
                 {isKo ? ko : en}
               </button>
@@ -269,7 +269,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
               id="welcome-developer-info-btn"
               type="button"
               onClick={() => setDevInfoOpen(true)}
-              className="text-[11px] text-neutral-300 hover:text-white cursor-pointer transition-colors"
+              className="py-1.5 text-left text-[11px] text-neutral-300 hover:text-white cursor-pointer transition-colors"
             >
               {isKo ? '개발자 정보' : 'Developer Info'}
             </button>

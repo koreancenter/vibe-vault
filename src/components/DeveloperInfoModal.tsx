@@ -32,19 +32,19 @@ export const DeveloperInfoModal: React.FC<DeveloperInfoModalProps> = ({
       closeLabel={isKo ? '닫기' : 'Close'}
       bodyClassName="space-y-7"
       footer={
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-mono text-[11px] text-neutral-400">
+        <div className="flex flex-col-reverse gap-3 items-center sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-mono text-[11px] text-neutral-500 sm:text-neutral-400 text-center sm:text-left whitespace-nowrap">
             © 2026 Vibe Vault ·{' '}
             <a
               href="https://nettodot.org"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-neutral-300 hover:text-white underline underline-offset-2 decoration-white/20 transition-colors"
+              className="text-neutral-400 sm:text-neutral-300 hover:text-white underline underline-offset-2 decoration-white/20 transition-colors"
             >
               Net-to-Dot Movement
             </a>
           </p>
-          <Button variant="primary" size="sm" onClick={onClose}>
+          <Button variant="primary" size="sm" onClick={onClose} className="w-full sm:w-auto">
             {isKo ? '닫기' : 'Close'}
           </Button>
         </div>
