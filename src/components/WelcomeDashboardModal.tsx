@@ -181,7 +181,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
           <section className="space-y-6">
             <p className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--color-accent)]">NET TO DOT · LOCAL-FIRST VAULT</p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.15] max-w-2xl">
-              {isKo ? '당신의 기기 안에서만 완성되는 프라이빗 금융 금고.' : 'A private financial vault that lives solely on your device.'}
+              {isKo ? '내 기기 안에서만 완성되는 프라이빗 금융 금고.' : 'A private financial vault that lives solely on your device.'}
             </h1>
             <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-2xl">{t('welcome_manifesto')}</p>
 
