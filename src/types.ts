@@ -104,7 +104,10 @@ export interface Transaction {
   isOverdraft?: boolean; // 마이너스 통장 관련 여부
   overdraftLimit?: number;
   fxRateAtEntry?: number; // Historical FX rate against KRW when transaction recorded
-  updatedAt?: string; // ISO date for multi-device Smart Merge
+  importHash?: string;
+  importBatchId?: string;
+  updatedAt?: number | string; // Epoch milliseconds; legacy records may use ISO strings
+  deletedAt?: number | null;
 }
 
 export interface CategoryBudget {

@@ -23,6 +23,7 @@ export function useWorkspaceModals({
 
   // New Space Modal & Settings return-flow state
   const [isNewSpaceModalOpen, setIsNewSpaceModalOpen] = useState(false);
+  const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
 
   // Event Settlement Report Modal
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -74,6 +75,13 @@ export function useWorkspaceModals({
     setIsSettingsOpen(true);
   }, []);
 
+  const openCsvImportModal = useCallback(() => {
+    setIsSettingsOpen(false);
+    setIsCsvImportOpen(true);
+  }, []);
+
+  const closeCsvImportModal = useCallback(() => setIsCsvImportOpen(false), []);
+
   // Changelog handlers
   const openChangelogModal = useCallback(() => {
     setIsChangelogOpen(true);
@@ -122,6 +130,7 @@ export function useWorkspaceModals({
   // Vault lock cleanup
   const closeModalsOnVaultLock = useCallback(() => {
     setIsSettingsOpen(false);
+    setIsCsvImportOpen(false);
     setIsGuestExitModalOpen(false);
     onOpenWelcome?.();
   }, [onOpenWelcome]);
@@ -137,6 +146,9 @@ export function useWorkspaceModals({
     closeSettingsModal,
     // New Space return flow
     isNewSpaceModalOpen,
+    isCsvImportOpen,
+    openCsvImportModal,
+    closeCsvImportModal,
     openNewSpaceFromSettings,
     closeNewSpaceModal,
     // Report

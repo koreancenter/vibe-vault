@@ -51,6 +51,7 @@ export interface LedgerSectionProps {
   isStealth: boolean;
   theme: 'light' | 'dark' | 'system';
   onOpenReportModal: () => void;
+  onOpenCsvImport?: () => void;
   onOpenReceiptModal: () => void;
   onLoadSampleData: () => void;
   onRunPrompt: (promptText: string) => void;
@@ -71,6 +72,7 @@ export const LedgerSection: React.FC<LedgerSectionProps> = React.memo(({
   isStealth,
   theme,
   onOpenReportModal,
+  onOpenCsvImport,
   onOpenReceiptModal,
   onLoadSampleData,
   onRunPrompt,
@@ -266,6 +268,16 @@ export const LedgerSection: React.FC<LedgerSectionProps> = React.memo(({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenCsvImport && (
+            <button
+              id="import-csv-btn"
+              type="button"
+              onClick={onOpenCsvImport}
+              className="px-3 py-1 rounded-full text-xs font-medium shrink-0 transition-all active:scale-95 border bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 hover:text-white border-white/15 cursor-pointer shadow-xs"
+            >
+              {t('csv_import_open')}
+            </button>
+          )}
           <button
             id="export-csv-btn"
             type="button"

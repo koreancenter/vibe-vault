@@ -104,6 +104,7 @@ describe('KO + EN i18n coverage & Hangul leak guard', () => {
     expect(dataSectionFiles).not.toEqual([]);
     expect(assetPanelFiles).not.toEqual([]);
     const paths = [
+      'src/components/CsvImportModal.tsx',
       'src/components/settings/SettingsPreferencesTab.tsx',
       'src/components/settings/SettingsAITab.tsx',
       'src/components/settings/SettingsDataTab.tsx',

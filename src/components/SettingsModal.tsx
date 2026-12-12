@@ -28,6 +28,7 @@ interface SettingsModalProps {
   onSelectSpace?: (space: LedgerSpace) => void;
   onDeleteSpace?: (spaceId: string) => void;
   onOpenNewSpace?: () => void;
+  onOpenCsvImport?: () => void;
 }
 
 const SETTINGS_TABS = [
@@ -45,7 +46,7 @@ const resolveSafeTab = (tab: unknown): SettingsTabKey =>
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen, onClose, onDataChanged, onDataReset, initialTab, initialSubTab,
-  spaces, activeSpaceId, onSelectSpace, onDeleteSpace, onOpenNewSpace,
+  spaces, activeSpaceId, onSelectSpace, onDeleteSpace, onOpenNewSpace, onOpenCsvImport,
 }) => {
   const { t, language } = useI18n();
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(() => resolveSafeTab(initialTab));
@@ -256,6 +257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onClose={onClose} isPinSet={isPinSet} onPinChanged={setIsPinSet}
             openPinSetupSignal={openPinSetupSignal} setLegalOpen={setLegalOpen}
             onDataChanged={onDataChanged} onDataReset={onDataReset} onStatusMessage={setStatusMessage}
+            onOpenCsvImport={onOpenCsvImport}
           />
         )}
       </BaseModal>

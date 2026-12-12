@@ -87,6 +87,8 @@ const NewSpaceModal = lazyWithRetry(() =>
   import('./components/NewSpaceModal').then((m) => ({ default: m.NewSpaceModal }))
 );
 
+const CsvImportModal = lazyWithRetry(() => import('./components/CsvImportModal'));
+
 export const ReceiptScannerModal = lazyWithRetry(() => import('./components/ReceiptScannerModal'));
 export const EventSettlementReportModal = lazyWithRetry(
   () => import('./components/EventSettlementReportModal')
@@ -964,6 +966,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
                   isStealth={isStealth}
                   theme={userPrefs.theme || 'dark'}
                   onOpenReportModal={modals.openReportModal}
+                  onOpenCsvImport={modals.openCsvImportModal}
                   onOpenReceiptModal={modals.openReceiptModal}
                   onLoadSampleData={handleLoadSampleFromLedger}
                   onRunPrompt={handleProcessInput}
@@ -1110,6 +1113,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             onSelectSpace={handleSelectSpace}
             onDeleteSpace={handleDeleteSpace}
             onOpenNewSpace={modals.openNewSpaceFromSettings}
+            onOpenCsvImport={modals.openCsvImportModal}
           />
         </MountOnFirstOpen>
 
@@ -1129,6 +1133,20 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             )}
           </Suspense>
         </LazyErrorBoundary>
+
+        <MountOnFirstOpen open={modals.isCsvImportOpen}>
+          <CsvImportModal
+            isOpen={modals.isCsvImportOpen}
+            onClose={modals.closeCsvImportModal}
+            spaces={spaces}
+            activeSpaceId={activeSpaceId}
+            defaultCurrency={activeSpace.currency || currentCurrency}
+            onImported={(count, undone) => {
+              loadTransactions();
+              if (!undone) showToast(t('csv_import_toast_done', { count }));
+            }}
+          />
+        </MountOnFirstOpen>
 
         <MountOnFirstOpen open={modals.isNewSpaceModalOpen}>
           <NewSpaceModal

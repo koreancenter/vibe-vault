@@ -45,6 +45,12 @@
 - **게스트 세션 완벽 위생 처리**: 둘러보기 모드 종료 시 브라우저 캐시 및 서비스 워커 스토리지를 흔적 없이 초기화합니다.
 - **AI 데이터 흐름**: 저장된 금융 데이터는 브라우저 IndexedDB에 보관됩니다. 클라우드 Gemini 분석을 요청한 입력과 BYOK 키는 동일 기기의 `127.0.0.1` Express 서버로 전달되며, Gemini 모드에서는 분석 입력이 Google에 전달됩니다. `.env`의 서버 키를 사용할 수도 있습니다. 앱 서버 자체는 루프백에만 바인딩되며 원격 클라이언트 연결을 받지 않습니다.
 
+#### 오프라인 CSV/TSV 가져오기 엔진 (Offline import core)
+
+UI는 아직 제공되지 않습니다. 로컬 엔진은 UTF-8/EUC-KR, CSV/TSV/세미콜론과 헤더 자동 인식, 행별 오류 및 중복 미리보기를 지원합니다. `decodeCsvBuffer` → `parseDelimitedText` → `detectHeaderAndRows` → `suggestColumnMapping` → `buildImportPreview` 순서로 사용합니다. 미리보기의 `rowIndex`는 헤더 다음 데이터 행 배열의 0부터 시작하는 인덱스입니다. 호출자는 계좌·공간·기본 통화·고유 배치 ID와 기존 거래를 제공하고, 오류와 중복을 확인한 후 새 거래 ID를 지정하여 `addTransactionsBatch`로 저장할 수 있습니다. `deleteTransactionsByBatchId`는 해당 배치만 원자적으로 삭제합니다.
+
+The core runs locally and makes no network requests. Fingerprints use SHA-256 over the normalized date, signed amount, sanitized merchant, account, space, currency and occurrence order. Identical purchases remain separate, but a partial statement beginning midway through indistinguishable same-day purchases cannot reliably identify which occurrence it contains; review such overlaps manually. Hashes and batch IDs are stored as unencrypted metadata, not as secret values. Existing ISO-string `updatedAt` values remain supported alongside epoch milliseconds. Soft-delete metadata prepares for future sync; it does not enable sync or implement tombstone filtering.
+
 ### 2. 다중 통화 글로벌 트레저리 (Multi-Currency Global Treasury)
 - **전 세계 주요 통화 네이티브 지원**:
   - 원화(KRW), 미국 달러(USD), 유로(EUR), 일본 엔(JPY), 영국 파운드(GBP), 인도네시아 루피아(IDR), 중국 위안(CNY), 스위스 프랑(CHF), 캐나다 달러(CAD), 호주 달러(AUD), 싱가포르 달러(SGD), 홍콩 달러(HKD), 태국 바트(THB), 베트남 동(VND), 대만 달러(TWD) 등.

@@ -14,6 +14,7 @@ export interface SettingsDataTabProps {
   setLegalOpen: (open: boolean) => void;
   onDataChanged?: () => void;
   onDataReset?: () => void;
+  onOpenCsvImport?: () => void;
   onStatusMessage?: (msg: { type: 'success' | 'error'; text: string }) => void;
 }
 
@@ -40,6 +41,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = (props) => {
       <EncryptedBackupSection
         onDataChanged={props.onDataChanged}
         onStatusMessage={props.onStatusMessage}
+        onOpenCsvImport={props.onOpenCsvImport}
         errorMessage={errorMessage}
         lastBackupAt={lastBackupAt}
         setLastBackupAt={setLastBackupAt}
