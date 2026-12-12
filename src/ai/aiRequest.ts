@@ -1,6 +1,6 @@
 import { anonymizeFinancialInput } from '../security/piiSanitizer';
 import { generateSecureId } from '../identifiers';
-import { geminiHttpError, redactSensitiveKey, sanitizeApiKey } from './geminiKeyManager';
+import { geminiHttpError, isValidGeminiKeyFormat, redactSensitiveKey, sanitizeApiKey } from './geminiKeyManager';
 import type { AIEngineConfig } from '../utils';
 
 type AiEndpoint = '/api/parse' | '/api/parse-assets' | '/api/query-intent'
@@ -28,6 +28,9 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
 
   const key = sanitizeApiKey(config.apiKey);
   if (!key) throw new Error('API_KEY_REQUIRED: Gemini API 키가 필요합니다.');
+  if (!isValidGeminiKeyFormat(key)) {
+    throw new Error('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
+  }
 
   const prompts = await import('./prompts');
   const now = new Date();

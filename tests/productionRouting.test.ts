@@ -74,6 +74,32 @@ describe('static production Gemini BYOK', () => {
     expect(String(fetchSpy.mock.calls[0][1]?.body)).toContain('[CARD]');
   });
 
+  it('uses the key header for inference with a new credential', async () => {
+    const newKey = 'AQ.example-test-credential-12345';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      candidates: [{ content: { parts: [{ text: '[]' }] } }],
+    }));
+    await fetchAiEndpoint('/api/parse', {
+      method: 'POST',
+      body: JSON.stringify({ text: 'test', engineConfig: { ...engineConfig, apiKey: ` '${newKey}' ` } }),
+    });
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(String(url)).not.toContain('key=');
+    expect(String(url)).not.toContain(newKey);
+    const headers = new Headers(init?.headers);
+    expect(headers.get('x-goog-api-key')).toBe(newKey);
+    expect(headers.has('authorization')).toBe(false);
+  });
+
+  it('rejects credentials with internal whitespace before inference', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await expect(fetchAiEndpoint('/api/parse', {
+      method: 'POST',
+      body: JSON.stringify({ text: 'test', engineConfig: { ...engineConfig, apiKey: 'AQ.bad credential-12345' } }),
+    })).rejects.toThrow('INVALID_API_KEY');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('never retries Gemini key validation through a nonexistent local API', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error(`network ${key}`));
     const result = await testGeminiApiKeyOnline(key);

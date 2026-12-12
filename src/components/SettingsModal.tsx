@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Lock, LogOut, Check } from 'lucide-react';
 import { getUserPreferences, saveAIEngineConfig } from '../utils';
-import { sanitizeApiKey, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../ai/geminiKeyManager';
+import { sanitizeApiKey, isValidGeminiKeyFormat, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../ai/geminiKeyManager';
 import { hasVaultPin, lockVault } from '../security/vaultSecurity';
 import { SupportedCurrency, LedgerSpace } from '../types';
 import { SmartAssetSetup } from './SmartAssetSetup';
@@ -83,6 +83,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const draft = aiDraftRef.current;
       if (draft) {
         const cleanKey = sanitizeApiKey(draft.apiKey);
+        if (cleanKey && draft.provider === 'gemini' && !isValidGeminiKeyFormat(cleanKey)) {
+          throw new Error('API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
+        }
         if (cleanKey && draft.provider === 'gemini') await setSecureGeminiApiKey(cleanKey);
         else clearSecureGeminiApiKey();
 

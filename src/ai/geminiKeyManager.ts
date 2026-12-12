@@ -11,8 +11,8 @@
  *    - Keys are stored with the vault's AES-GCM field encryption and are available
  *      to application code only after the vault has been unlocked.
  * 3. Sanitization & Zero Raw Injections:
- *    - Inputs are stripped of accidental leading/trailing whitespace, quotes, and zero-width chars.
- *    - Validation strictly checks Google AI API key patterns (typically AIzaSy...).
+ *    - Inputs are stripped of accidental leading/trailing whitespace and surrounding quotes.
+ *    - Validation treats keys as opaque credentials.
  * 4. Zero Key Logging:
  *    - Key values are strictly redacted ([REDACTED_API_KEY]) before any error logging or UI presentation.
  * 5. Direct Cloudflare Pages Compatibility:
@@ -104,15 +104,15 @@ function deobfuscateString(cipher: string): string {
  * Sanitizes raw API key input:
  * - Removes leading and trailing whitespace
  * - Strips accidental wrapping single/double quotes or backticks
- * - Strips zero-width unicode characters (\u200B, \u200C, \u200D, \uFEFF)
  */
 export function sanitizeApiKey(raw: string | undefined | null): string {
   if (!raw || typeof raw !== 'string') return '';
-  return raw
-    .trim()
-    .replace(/^["'`]|["'`]$/g, '')
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .trim();
+  const trimmed = raw.trim();
+  const quote = trimmed[0];
+  if (trimmed.length >= 2 && (quote === '"' || quote === "'" || quote === '`') && trimmed.endsWith(quote)) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
 }
 
 /**
@@ -129,13 +129,11 @@ export function maskApiKey(key: string | undefined | null): string {
 }
 
 /**
- * Validates whether an API key adheres to standard Google Gemini / AI Studio key formats.
+ * Rejects empty, short, or malformed credentials without assuming a key prefix.
  */
 export function isValidGeminiKeyFormat(key: string | undefined | null): boolean {
   const clean = sanitizeApiKey(key);
-  if (!clean) return false;
-  // Standard Google API keys start with AIza and are 39 characters long
-  return /^AIza[0-9A-Za-z-_]{35}$/.test(clean) || (clean.startsWith('AIza') && clean.length >= 35);
+  return clean.length >= 16 && !/[\s\p{Cc}\p{Cf}]/u.test(clean);
 }
 
 /**
@@ -287,7 +285,7 @@ export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-
   if (!isValidGeminiKeyFormat(clean)) {
     return {
       valid: false,
-      message: '올바른 Google Gemini API 키 형식이 아닙니다 (AIza...로 시작해야 합니다).'
+      message: 'API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.'
     };
   }
 
@@ -344,6 +342,9 @@ export async function directGeminiReceiptOCR(
   const cleanKey = sanitizeApiKey(apiKey);
   if (!cleanKey) {
     throw new Error('API_KEY_REQUIRED: Gemini API 키가 설정되지 않았습니다.');
+  }
+  if (!isValidGeminiKeyFormat(cleanKey)) {
+    throw new Error('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
   }
 
   const rawBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');

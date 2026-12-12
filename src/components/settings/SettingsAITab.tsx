@@ -440,12 +440,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                   type={showKey ? "text" : "password"}
                   value={apiKey}
                   onChange={(e) => { 
-                    const sanitized = sanitizeApiKey(e.target.value);
                     keyTestRevision.current++;
-                    setApiKey(sanitized); 
+                    setApiKey(e.target.value);
                     setTestResult({ status: null, message: '' }); 
                   }}
-                  placeholder="AIzaSy... (Gemini API 키)"
+                  placeholder="Google AI Studio API Key"
                   autoComplete="off"
                   spellCheck={false}
                   className="w-full rounded-xl pl-3 pr-8 py-2 text-xs outline-none font-mono transition-colors border bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Lightweight localStorage in-memory mock for Node test environment
 const createLocalStorageMock = () => {
@@ -37,6 +37,8 @@ import {
   loadSecureGeminiApiKey,
   sanitizeApiKey,
   isValidGeminiKeyFormat,
+  testGeminiApiKeyOnline,
+  directGeminiReceiptOCR,
   ENCRYPTED_STORAGE_KEY,
   SECURE_STORAGE_KEY
 } from '../src/ai/geminiKeyManager';
@@ -44,6 +46,7 @@ import { getAIEngineConfig, saveAIEngineConfig } from '../src/utils';
 
 describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', () => {
   const sampleKey = 'AIzaSyA1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q';
+  const newKey = 'AQ.example-test-credential-12345';
 
   beforeEach(() => {
     localStorage.clear();
@@ -91,6 +94,13 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     expect(getInMemoryApiKey()).toBe(sampleKey);
   });
 
+  it('encrypts and restores a new opaque credential', async () => {
+    await setSecureGeminiApiKey(` "${newKey}" `);
+    expect(localStorage.getItem(ENCRYPTED_STORAGE_KEY)).not.toContain(newKey);
+    clearInMemoryApiKey();
+    await expect(loadSecureGeminiApiKey()).resolves.toBe(newKey);
+  });
+
   it('4. Legacy stored keys migrate to AES-GCM and remove weak duplicate storage', async () => {
     const encoded = btoa(sampleKey.split('').map((char, i) =>
       String.fromCharCode(char.charCodeAt(0) ^ ((0x5a + i) & 0xff))
@@ -118,8 +128,15 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
 
   it('5. Sanitization & Validation: Handles whitespace, quotes, and format checks', () => {
     expect(sanitizeApiKey('  "AIzaSy123"  ')).toBe('AIzaSy123');
-    expect(isValidGeminiKeyFormat(sampleKey)).toBe(true);
-    expect(isValidGeminiKeyFormat('invalid-key')).toBe(false);
+    for (const key of [sampleKey, newKey, 'another-key-1234']) {
+      expect(sanitizeApiKey(`  "${key}"  `)).toBe(key);
+      expect(sanitizeApiKey(` '${key}' `)).toBe(key);
+      expect(isValidGeminiKeyFormat(`  "${key}"  `)).toBe(true);
+      expect(isValidGeminiKeyFormat(` '${key}' `)).toBe(true);
+    }
+    for (const key of ['', '   ', 'x'.repeat(15), 'AQ.example key-12345', 'AQ.example\tkey-12345', 'AQ.example\u0000key-12345', 'AQ.example\u200Bkey-12345']) {
+      expect(isValidGeminiKeyFormat(key)).toBe(false);
+    }
   });
 
   it('6. Safe Clearing: clearSecureGeminiApiKey purges all stored copies cleanly', async () => {
@@ -182,9 +199,8 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     expect(JSON.parse(localStorage.getItem('vibe_engine_config')!).localSubMode).toBe('ollama');
   });
 
-  it('9. Header-only API Key Transport: testGeminiApiKeyOnline sends key in x-goog-api-key header and never in URL', async () => {
-    const { vi } = await import('vitest');
-    const { testGeminiApiKeyOnline } = await import('../src/ai/geminiKeyManager');
+  it.each(['legacy', 'new'])('sends the %s credential in the key header for a connection test', async (kind) => {
+    const key = kind === 'new' ? newKey : sampleKey;
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), {
         status: 200,
@@ -192,15 +208,48 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
       })
     );
 
-    const res = await testGeminiApiKeyOnline(sampleKey);
+    const res = await testGeminiApiKeyOnline(`  '${key}'  `);
     expect(res.valid).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchSpy.mock.calls[0];
     expect(String(calledUrl)).not.toContain('key=');
-    expect(String(calledUrl)).not.toContain(sampleKey);
+    expect(String(calledUrl)).not.toContain(key);
     expect(calledUrl).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent');
     expect(calledInit?.method).toBe('POST');
-    expect((calledInit?.headers as Record<string, string>)['x-goog-api-key']).toBe(sampleKey);
+    const headers = new Headers(calledInit?.headers);
+    expect(headers.get('x-goog-api-key')).toBe(key);
+    expect(headers.has('authorization')).toBe(false);
+    fetchSpy.mockRestore();
+  });
+
+  it('rejects invalid credentials before making a connection test request', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const result = await testGeminiApiKeyOnline('AQ.invalid key-123456');
+    expect(result.valid).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('uses the key header for direct receipt OCR with a new credential', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({ candidates: [{ content: { parts: [{ text: '{"totalAmount":1}' }] } }] })
+    );
+    await directGeminiReceiptOCR('YWJj', 'image/webp', ` "${newKey}" `);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(String(url)).not.toContain('key=');
+    expect(String(url)).not.toContain(newKey);
+    const headers = new Headers(init?.headers);
+    expect(headers.get('x-goog-api-key')).toBe(newKey);
+    expect(headers.has('authorization')).toBe(false);
+    fetchSpy.mockRestore();
+  });
+
+  it('redacts new credentials from connection errors', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error(`failed ${newKey}`));
+    const result = await testGeminiApiKeyOnline(newKey);
+    expect(result.valid).toBe(false);
+    expect(result.message).not.toContain(newKey);
+    expect(result.message).toContain('[REDACTED_API_KEY]');
     fetchSpy.mockRestore();
   });
 });
