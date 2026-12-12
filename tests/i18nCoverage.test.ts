@@ -7,6 +7,7 @@ import { en } from '../src/locales/en';
 import { ja } from '../src/locales/ja';
 import { eu } from '../src/locales/eu';
 import { getCategoryLabel, getPaymentMethodLabel } from '../src/utils';
+import { APP_VERSION } from '../src/version';
 import {
   getOnboardingProgress,
   getActiveContextNudge,
@@ -60,6 +61,23 @@ function stripComments(source: string): string {
 }
 
 describe('KO + EN i18n coverage & Hangul leak guard', () => {
+  it('keeps the release version and latest notes consistent across locales', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
+    expect(APP_VERSION).toBe('0.2.0');
+    expect(pkg.version).toBe(APP_VERSION);
+    expect(lock.version).toBe(APP_VERSION);
+    expect(lock.packages[''].version).toBe(APP_VERSION);
+    for (const locale of [ko, en, ja, eu]) {
+      expect(locale.changelog_latest).toBe('LATEST RELEASE');
+      expect(locale.changelog_020_title.length).toBeGreaterThan(0);
+      expect(locale.changelog_020_note.length).toBeGreaterThan(0);
+      for (const key of ['changelog_020_backup', 'changelog_020_design', 'changelog_020_engines', 'changelog_020_reliability'] as const) {
+        expect(locale[key].length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('strips comments without hiding Hangul in TSX strings, regexes, templates, or JSX text', () => {
     const source = [
       '// 주석',

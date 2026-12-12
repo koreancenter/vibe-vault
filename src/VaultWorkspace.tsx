@@ -59,6 +59,7 @@ import {
 } from './security/vaultSecurity';
 import { destroyBuiltInAISession } from './ai/builtInAI';
 import { useI18n, DEFAULT_CURRENCY_BY_LANGUAGE } from './i18n';
+import { APP_VERSION } from './version';
 
 // Dynamic Code-Split Components (Secondary Tabs & Modals)
 const LedgerSection = lazyWithRetry(() =>
@@ -605,6 +606,9 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
 
   // 8. State-Driven Onboarding Guide
   const [accountCount, setAccountCount] = useState<number | null>(null);
+  const [accountCountReady, setAccountCountReady] = useState(false);
+  const [vaultDataReady, setVaultDataReady] = useState(false);
+  const [initialHydrationComplete, setInitialHydrationComplete] = useState(false);
   const [openAddAccountSignal, setOpenAddAccountSignal] = useState<number>(0);
   const [guideFlags, setGuideFlags] = useState(() => loadOnboardingGuideFlags());
 
@@ -615,8 +619,16 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
     } catch (error) {
       console.warn('Failed to load account count for onboarding:', error);
       setAccountCount(null);
+    } finally {
+      setAccountCountReady(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (accountCountReady && !isLoadingTransactions && (mainMode !== 'vault' || vaultDataReady)) {
+      setInitialHydrationComplete(true);
+    }
+  }, [accountCountReady, isLoadingTransactions, mainMode, vaultDataReady]);
 
   useEffect(() => {
     refreshAccountCount();
@@ -694,9 +706,19 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
   const handleNavigateToInsights = useCallback(() => setMainMode('insights'), []);
   const handleNavigateToLedger = useCallback(() => setMainMode('ledger'), []);
   const handleConsumeAddAccountSignal = useCallback(() => setOpenAddAccountSignal(0), []);
+  const handleInitialVaultDataLoaded = useCallback(() => setVaultDataReady(true), []);
   const handleClearSelectedCategory = useCallback(() => setSelectedCategory(null), [setSelectedCategory]);
   const handleClearError = useCallback(() => setError(null), [setError]);
   const handleDismissQueryResult = useCallback(() => setActiveQueryResult(null), [setActiveQueryResult]);
+
+  const estimatedFxTitle = language === 'ko' ? '환율 추정치 사용 중' : 'Using estimated FX rates';
+  const estimatedFxDescription = language === 'ko'
+    ? '환율 제공처에 연결되지 않아 근사 환율로 자산을 환산합니다. 금액은 참고용입니다.'
+    : 'Unable to reach the FX provider; displaying approximate rates for reference.';
+  const staleFxTitle = language === 'ko' ? '환율 정보가 오래되었습니다' : 'FX rates may be outdated';
+  const staleFxDescription = language === 'ko'
+    ? `마지막 기준일 ${fxRates.updatedAt || '알 수 없음'} 이후 새 환율을 가져오지 못했습니다.`
+    : `Could not refresh FX rates since ${fxRates.updatedAt || 'unknown'}.`;
 
   return (
     <div className="w-full h-[100dvh] flex justify-center bg-[var(--surface-backdrop)] text-neutral-100 overflow-hidden font-sans antialiased transition-colors">
@@ -735,15 +757,15 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
                   id="version-changelog-btn"
                   type="button"
                   onClick={modals.openChangelogModal}
-                  title={language === 'ko' ? '업데이트 노트 보기 (v0.1.2)' : 'View Release Notes (v0.1.2)'}
+                  title={language === 'ko' ? `업데이트 노트 보기 (v${APP_VERSION})` : `View Release Notes (v${APP_VERSION})`}
                   aria-label={
                     language === 'ko'
-                      ? '버전 0.1.2 업데이트 노트 보기'
-                      : 'View version 0.1.2 release notes'
+                      ? `버전 ${APP_VERSION} 업데이트 노트 보기`
+                      : `View version ${APP_VERSION} release notes`
                   }
                   className="inline-flex items-center gap-1.5 text-xs font-normal text-neutral-300 hover:text-sky-400 cursor-pointer transition-colors tabular-nums rounded-md px-1 py-0.5 -mx-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50"
                 >
-                  <span>0.1.2</span>
+                  <span>{APP_VERSION}</span>
                   {modals.hasUnreadChangelog && (
                     <span
                       aria-hidden="true"
@@ -831,6 +853,16 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             isVaultLockedState ? 'filter blur-xl opacity-20 pointer-events-none select-none' : ''
           }`}
         >
+          {!initialHydrationComplete && (
+            <div role="status" className="absolute inset-x-4 top-4 text-xs text-neutral-300">
+              {t('workspace_loading')}
+            </div>
+          )}
+          <div
+            className={initialHydrationComplete ? undefined : 'invisible'}
+            aria-hidden={!initialHydrationComplete || undefined}
+            inert={!initialHydrationComplete || undefined}
+          >
           {!isOnline && (
             <div className="mb-3 rounded-2xl bg-amber-500/10 p-3.5 flex items-center gap-2.5 text-amber-500 text-xs">
               <WifiOff size={16} className="shrink-0" />
@@ -838,32 +870,24 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             </div>
           )}
 
-          {fxRates.source === 'estimated' || fxRates.stale ? (
-            <div role="status" className="mb-3 rounded-2xl bg-amber-500/10 p-3.5 text-amber-300 text-xs">
-              <strong className="font-semibold">
-                {fxRates.source === 'estimated'
-                  ? language === 'ko'
-                    ? '환율 추정치 사용 중'
-                    : 'Using estimated FX rates'
-                  : language === 'ko'
-                  ? '환율 정보가 오래되었습니다'
-                  : 'FX rates may be outdated'}
-              </strong>
-              <p className="mt-1 leading-relaxed text-amber-200/80">
-                {fxRates.source === 'estimated'
-                  ? language === 'ko'
-                    ? '환율 제공처에 연결되지 않아 근사 환율로 자산을 환산합니다. 금액은 참고용입니다.'
-                    : 'Unable to reach the FX provider; displaying approximate rates for reference.'
-                  : language === 'ko'
-                  ? `마지막 기준일 ${fxRates.updatedAt || '알 수 없음'} 이후 새 환율을 가져오지 못했습니다.`
-                  : `Could not refresh FX rates since ${fxRates.updatedAt || 'unknown'}.`}
-              </p>
-            </div>
-          ) : (
-            <div className="mb-3 text-[10px] text-neutral-400 text-right">
-              {language === 'ko' ? '기준 환율' : 'Reference FX'} · Frankfurter · {fxRates.updatedAt}
-            </div>
-          )}
+          <div className="mb-3 grid">
+            {[ [estimatedFxTitle, estimatedFxDescription], [staleFxTitle, staleFxDescription] ].map(([title, description]) => (
+              <div key={title} aria-hidden="true" className="invisible col-start-1 row-start-1 rounded-2xl p-3.5 text-xs">
+                <strong className="font-semibold">{title}</strong>
+                <p className="mt-1 leading-relaxed">{description}</p>
+              </div>
+            ))}
+            {fxRates.source === 'estimated' || fxRates.stale ? (
+              <div role="status" className="col-start-1 row-start-1 self-start rounded-2xl bg-amber-500/10 p-3.5 text-amber-300 text-xs">
+                <strong className="font-semibold">{fxRates.source === 'estimated' ? estimatedFxTitle : staleFxTitle}</strong>
+                <p className="mt-1 leading-relaxed text-amber-200/80">{fxRates.source === 'estimated' ? estimatedFxDescription : staleFxDescription}</p>
+              </div>
+            ) : (
+              <div className="col-start-1 row-start-1 text-[10px] text-neutral-400 text-right">
+                {language === 'ko' ? '기준 환율' : 'Reference FX'} · Frankfurter · {fxRates.updatedAt}
+              </div>
+            )}
+          </div>
 
           {accountCount !== null && !isLoadingTransactions && !transactionLoadError && (
             <OnboardingGuideStrip
@@ -881,7 +905,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
           {/* TAB 0: VAULT (자산) */}
           {mainMode === 'vault' && (
             <div className="w-full">
-              <LazyErrorBoundary>
+              <LazyErrorBoundary onError={handleInitialVaultDataLoaded}>
                 <VaultOverviewSection
                   currentCurrency={currentCurrency}
                   fxRates={fxRates}
@@ -895,6 +919,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
                   onNavigateToInsights={handleNavigateToInsights}
                   openAddAccountSignal={openAddAccountSignal}
                   onConsumeAddAccountSignal={handleConsumeAddAccountSignal}
+                  onInitialDataLoaded={handleInitialVaultDataLoaded}
                 />
               </LazyErrorBoundary>
             </div>
@@ -904,7 +929,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
           {mainMode === 'insights' && (
             <div className="w-full">
               <LazyErrorBoundary>
-                <Suspense fallback={null}>
+                <Suspense fallback={<div className="min-h-[520px]" aria-hidden="true" />}>
                   <InsightsSection
                     transactions={transactions}
                     currentCurrency={currentCurrency}
@@ -947,6 +972,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
               </Suspense>
             </LazyErrorBoundary>
           )}
+          </div>
         </main>
 
         {/* 3. FIXED BOTTOM DOCK (AI Omnibar & Navigation) */}

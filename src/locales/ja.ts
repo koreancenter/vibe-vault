@@ -1,6 +1,14 @@
 import type { TranslationDictionary } from './en';
 
 export const ja = {
+  changelog_latest: 'LATEST RELEASE',
+  changelog_020_title: '純粋なローカルファースト設計、静かな知性と完全な多言語対応',
+  changelog_020_note: 'クラウドアカウントとOAuthへの依存、実験的なWebLLMスタブを取り除きました。金庫の基本機能はアカウント不要でオフライン動作し、落ち着いた画面と4言語に対応します。為替やGeminiなどの任意サービスは通信を行う場合があります。',
+  changelog_020_backup: 'アカウント不要の暗号化バックアップ：FirebaseとGoogle Drive OAuthを廃止し、スマートマージ復元、モバイル共有、控えめなバックアップ通知を追加しました。',
+  changelog_020_design: '静かな知性と共通デザイン：AIの常套表現や重なったバナーを減らし、再利用可能なBaseModalとモバイル画面を整えました。',
+  changelog_020_engines: '分析エンジン：決定論的ローカルパーサー、Chrome内蔵AI、Ollama、Gemini BYOKに対応。AQ.とAIzaのキーはx-goog-api-keyヘッダーで送り、未使用のWebLLMスタブを削除しました。',
+  changelog_020_reliability: '4言語の自動検査、Korean Ink · Snow Whiteを含む韓国の四季パレット、Cloudflare PagesのキャッシュとMIME処理を改善しました。',
+  workspace_loading: '金庫を読み込み中',
   // Navigation
   vault: '資産',
   insights: 'インサイト',

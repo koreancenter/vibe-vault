@@ -1,6 +1,14 @@
 import type { TranslationDictionary } from './en';
 
 export const eu = {
+  changelog_latest: 'LATEST RELEASE',
+  changelog_020_title: 'Pure Local-First Architecture, Quiet Intelligence & Full Localisation',
+  changelog_020_note: 'Vibe Vault no longer depends on cloud accounts, OAuth or the experimental WebLLM stub. The core vault works locally and offline, with a calmer interface and four languages. Optional services such as exchange rates and Gemini can still make network requests.',
+  changelog_020_backup: 'Account-free encrypted backup: Firebase and Google Drive OAuth were removed; Smart Merge, mobile file sharing and quiet backup reminders make transfers easier.',
+  changelog_020_design: 'Quiet Intelligence and a shared design system: fewer AI clichés and stacked banners, reusable BaseModal primitives and refined mobile layouts.',
+  changelog_020_engines: 'Analysis options: deterministic local parsing, Chrome Built-in AI, Ollama and Gemini BYOK with AQ. or AIza keys sent via x-goog-api-key; the unused WebLLM stub was removed.',
+  changelog_020_reliability: 'Four-language coverage guards, the Korean Four Seasons palette with Korean Ink · Snow White, and more reliable Cloudflare Pages asset caching and MIME handling.',
+  workspace_loading: 'Loading your vault',
   // Navigation
   vault: 'Vault',
   insights: 'Insights',

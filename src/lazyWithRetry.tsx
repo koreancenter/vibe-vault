@@ -70,6 +70,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 interface LazyErrorBoundaryProps {
   children: ReactNode;
   onReset?: () => void;
+  onError?: () => void;
 }
 
 interface LazyErrorBoundaryState {
@@ -87,6 +88,7 @@ export class LazyErrorBoundary extends Component<LazyErrorBoundaryProps, LazyErr
 
   componentDidCatch(error: unknown): void {
     console.warn('Lazy module load boundary caught error:', error);
+    this.props.onError?.();
   }
 
   private handleReload = (): void => {

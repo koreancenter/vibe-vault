@@ -121,7 +121,7 @@ export default defineConfig(({ command }) => ({
         workbox: {
           // Task 1: Restrict precaching strictly to static build assets (exclude unused workspace media)
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['**/assets/aistudio/**', '**/*.map'],
+          globIgnores: ['**/assets/aistudio/**', '**/vendor-charts-*.js', '**/*.map'],
           // Automatically evict and purge legacy/deprecated cache buckets on version upgrade
           cleanupOutdatedCaches: true,
           // Clients claim immediately on activation so security rules take effect without manual reloads
@@ -139,6 +139,15 @@ export default defineConfig(({ command }) => ({
           ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^token$/, /^key$/, /^auth$/],
           // Security Hardening: Explicitly exclude dynamic, user-generated, or sensitive data routes
           runtimeCaching: [
+            {
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && /^\/assets\/vendor-charts-[\w-]+\.js$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vibe-chart-chunks',
+                expiration: { maxEntries: 2 },
+              },
+            },
             // 1. SECURITY RULE: AI Endpoints (Google Generative Language / Gemini)
             // MUST be NetworkOnly. Under NO circumstances may AI multimodal payloads, financial prompts,
             // or OCR extraction responses be cached in CacheStorage.

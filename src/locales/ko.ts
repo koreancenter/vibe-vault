@@ -1,6 +1,14 @@
 import type { TranslationDictionary } from './en';
 
 export const ko = {
+  changelog_latest: 'LATEST RELEASE',
+  changelog_020_title: '순수 로컬 우선 아키텍처, 고요한 지능과 완전한 현지화',
+  changelog_020_note: '클라우드 계정과 OAuth 의존성, 실험적인 WebLLM 스텁을 제거했습니다. 핵심 금고는 계정 없이 오프라인으로 작동하며 더 차분한 화면과 네 가지 언어를 지원합니다. 환율과 Gemini 등 선택적 서비스는 네트워크를 사용할 수 있습니다.',
+  changelog_020_backup: '계정 없는 암호화 백업: Firebase와 Google Drive OAuth를 제거하고 스마트 병합 복원, 모바일 파일 공유, 조용한 백업 알림을 추가했습니다.',
+  changelog_020_design: '고요한 지능과 공통 디자인 시스템: AI 상투 표현과 중첩 배너를 줄이고 재사용 가능한 BaseModal과 모바일 화면을 정돈했습니다.',
+  changelog_020_engines: '분석 엔진: 결정론적 로컬 파서, Chrome 내장 AI, Ollama와 Gemini BYOK를 지원합니다. AQ. 및 AIza 키는 x-goog-api-key 헤더로 전달하며 미사용 WebLLM 스텁을 제거했습니다.',
+  changelog_020_reliability: '네 가지 언어의 자동 검사, Korean Ink · Snow White를 포함한 한국 사계절 팔레트, Cloudflare Pages 자산 캐싱과 MIME 처리 안정성을 개선했습니다.',
+  workspace_loading: '금고를 불러오는 중',
   // Navigation
   vault: '자산',
   insights: '인사이트',

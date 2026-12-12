@@ -1,11 +1,11 @@
 import { useState, useCallback } from 'react';
 import { Transaction } from '../types';
+import { APP_VERSION, CHANGELOG_SEEN_KEY } from '../version';
 
 export type SettingsTabKey = 'assets' | 'spaces' | 'engine' | 'preferences' | 'privacy';
 export type SettingsSubTabKey = 'assets' | 'budget' | 'subscriptions';
 
 const VALID_SETTINGS_TABS: SettingsTabKey[] = ['assets', 'spaces', 'engine', 'preferences', 'privacy'];
-const CHANGELOG_VERSION = '0.1.2';
 
 export interface UseWorkspaceModalsOptions {
   onSyncPreferences: () => void;
@@ -32,7 +32,7 @@ export function useWorkspaceModals({
   const [hasUnreadChangelog, setHasUnreadChangelog] = useState(
     () =>
       typeof localStorage === 'undefined' ||
-      localStorage.getItem('vibe_changelog_seen_version') !== CHANGELOG_VERSION
+      localStorage.getItem(CHANGELOG_SEEN_KEY) !== APP_VERSION
   );
 
   // Receipt Scanner Modal
@@ -80,7 +80,7 @@ export function useWorkspaceModals({
     setHasUnreadChangelog(false);
     if (typeof localStorage !== 'undefined') {
       try {
-        localStorage.setItem('vibe_changelog_seen_version', CHANGELOG_VERSION);
+        localStorage.setItem(CHANGELOG_SEEN_KEY, APP_VERSION);
       } catch {
         // Ignore storage quota or private mode restrictions
       }
