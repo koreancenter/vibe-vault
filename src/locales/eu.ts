@@ -338,7 +338,7 @@ export const eu = {
   settings_season_autumn: "Autumn",
   settings_season_autumn_subtitle: "Amber Leaf · Ochre Ink",
   settings_season_winter: "Winter",
-  settings_season_winter_subtitle: "Sumi Ink · Snow White",
+  settings_season_winter_subtitle: "Korean Ink · Snow White",
   settings_ios_title: "Add to Home Screen",
   settings_ios_desc: "Installation instructions for iOS Safari",
   settings_ios_step1: "Tap the Share icon in Safari.",

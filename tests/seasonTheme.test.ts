@@ -7,6 +7,8 @@ import {
   getStoredSeasonTheme,
 } from '../src/seasonTheme';
 import { patchUserPreferences, getUserPreferences } from '../src/utils';
+import { en } from '../src/locales/en';
+import { eu } from '../src/locales/eu';
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -43,6 +45,12 @@ describe('Korean Four Seasons Color Theme', () => {
     expect(normalizeSeasonTheme('summer')).toBe('summer');
     expect(normalizeSeasonTheme('autumn')).toBe('autumn');
     expect(getSeasonThemeMeta('invalid').id).toBe('winter');
+  });
+
+  it('uses the Korean Ink winter subtitle consistently', () => {
+    expect(getSeasonThemeMeta('winter').subtitleEn).toBe('Korean Ink · Snow White');
+    expect(en.settings_season_winter_subtitle).toBe('Korean Ink · Snow White');
+    expect(eu.settings_season_winter_subtitle).toBe('Korean Ink · Snow White');
   });
 
   it('persists and retrieves selected seasonTheme via user preferences', () => {

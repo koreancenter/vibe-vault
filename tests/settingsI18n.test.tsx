@@ -64,6 +64,11 @@ describe('settings localization', () => {
     expect(html).toContain(translateKey(language, 'settings_season_spring_subtitle'));
     expect(html).toContain(translateKey(language, 'settings_builtin_available_label'));
     expect(html).toContain(renderToStaticMarkup(<>{translateKey(language, 'settings_security_title')}</>));
+    expect(html).toContain(renderToStaticMarkup(<>{translateKey(language, 'settings_backup_title')}</>));
+    expect(html).toContain(renderToStaticMarkup(<>{translateKey(language, 'settings_data_utilities')}</>));
+    expect(html).toContain('load-sample-data-btn');
+    expect(html).toContain('reset-all-data-btn');
+    expect(html).toContain('legal-notice-btn');
     expect(html).toContain(translateKey(language, 'settings_ios_title'));
     expect(html).toContain('AIza... / AQ....');
     expect(html).toMatch(/<details class="[^"]*">/);
@@ -104,13 +109,24 @@ describe('asset setup localization', () => {
         <I18nProvider><SmartAssetSetup initialSubTab={section} /></I18nProvider>
       );
       expect(html).not.toMatch(/[가-힣]/);
+      expect(html).not.toContain('✨');
+      expect(html).not.toContain('WebLLM');
       if (section === 'assets') {
         expect(html).toContain(translateKey(language, 'asset_input_placeholder'));
         expect(html).toContain(translateKey(language, 'asset_empty'));
+        expect(html).toContain('id="smart-asset-input"');
+        expect(html).not.toContain('id="monthly-budget-section"');
+        expect(html).not.toContain('id="add-subscription-btn"');
       } else if (section === 'budget') {
         expect(html).toContain(translateKey(language, 'asset_budget_empty'));
+        expect(html).toContain('id="monthly-budget-section"');
+        expect(html).not.toContain('id="smart-asset-input"');
+        expect(html).not.toContain('id="add-subscription-btn"');
       } else {
         expect(html).toContain(translateKey(language, 'subscription_empty'));
+        expect(html).toContain('id="add-subscription-btn"');
+        expect(html).not.toContain('id="smart-asset-input"');
+        expect(html).not.toContain('id="monthly-budget-section"');
       }
     }
   });

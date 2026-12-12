@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 import { translations, interpolateTranslation } from '../src/i18n';
 import { ko } from '../src/locales/ko';
@@ -77,11 +77,21 @@ describe('KO + EN i18n coverage & Hangul leak guard', () => {
   });
 
   it('contains no raw Hangul in guarded settings and asset setup code', () => {
+    const dataSectionFiles = readdirSync(new URL('../src/components/settings/data/', import.meta.url))
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => `src/components/settings/data/${name}`);
+    const assetPanelFiles = readdirSync(new URL('../src/components/assets/', import.meta.url))
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => `src/components/assets/${name}`);
+    expect(dataSectionFiles).not.toEqual([]);
+    expect(assetPanelFiles).not.toEqual([]);
     const paths = [
       'src/components/settings/SettingsPreferencesTab.tsx',
       'src/components/settings/SettingsAITab.tsx',
       'src/components/settings/SettingsDataTab.tsx',
+      ...dataSectionFiles,
       'src/components/SmartAssetSetup.tsx',
+      ...assetPanelFiles,
       'src/components/SubscriptionManagerSection.tsx',
     ];
     const leaks: string[] = [];
