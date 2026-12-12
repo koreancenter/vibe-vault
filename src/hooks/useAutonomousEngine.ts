@@ -7,10 +7,6 @@ import {
   CashflowForecastSummary
 } from '../types';
 import { 
-  detectSubscriptions, 
-  calculateCashflowForecast 
-} from '../autonomousFinance';
-import { 
   getUserPreferences, 
   saveUserPreferences, 
   getAIEngineConfig, 
@@ -19,6 +15,7 @@ import {
   applyTheme,
   UserPreferences
 } from '../utils';
+import { detectBuiltInAI, isBuiltInAIReadySync } from '../ai/builtInAI';
 
 export interface UseAutonomousEngineOptions {
   transactions: Transaction[];
@@ -73,7 +70,15 @@ export function useAutonomousEngine({
   const refreshEngineStatus = useCallback((): void => {
     const config = getAIEngineConfig();
     setEngineConfig(config);
-    if (config.engineType === 'local') {
+    const hasPersonalCloudKey = config.engineType === 'byok' && Boolean(config.apiKey?.trim());
+    const builtInReady = isBuiltInAIReadySync();
+
+    if (hasPersonalCloudKey) {
+      const provider = config.provider === 'gemini' ? 'Gemini' : config.provider === 'openai' ? 'OpenAI' : 'Claude';
+      setEngineStatus(`✨ 클라우드 AI 연결됨 (${provider})`);
+    } else if (builtInReady) {
+      setEngineStatus('⚡ 기기 내장 AI 자동 연결됨 (Gemini Nano)');
+    } else if (config.engineType === 'local') {
       if (config.localSubMode === 'ollama') {
         setEngineStatus(`🔒 온디바이스 AI 작동 중 (Ollama · ${config.ollamaModel || 'local'})`);
       } else {
@@ -81,8 +86,7 @@ export function useAutonomousEngine({
         setEngineStatus(`🔒 온디바이스 AI 작동 중 (${model})`);
       }
     } else {
-      const provider = config.provider === 'gemini' ? 'Gemini' : config.provider === 'openai' ? 'OpenAI' : 'Claude';
-      setEngineStatus(`✨ 클라우드 AI 연결됨 (${provider})`);
+      setEngineStatus('🔒 자동 로컬 재무 엔진 작동 중');
     }
   }, []);
 
@@ -111,10 +115,23 @@ export function useAutonomousEngine({
     applyTheme(prefs.theme || 'dark', prefs.seasonTheme);
   }, [refreshEngineStatus]);
 
-  // Initial synchronization on mount
+  // Initial synchronization & non-blocking Chrome Built-in AI auto-detection on mount
   useEffect(() => {
     refreshEngineStatus();
     applyTheme(userPrefs.theme || 'dark', userPrefs.seasonTheme);
+
+    let cancelled = false;
+    detectBuiltInAI()
+      .then((status) => {
+        if (!cancelled && status.state === 'available') {
+          refreshEngineStatus();
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [refreshEngineStatus, userPrefs.theme, userPrefs.seasonTheme]);
 
   /**
@@ -132,49 +149,15 @@ export function useAutonomousEngine({
     });
   }, []);
 
-  /**
-   * Autonomous Subscription Detector
-   * Analyzes transaction histories for periodic cycles (28-32 days)
-   */
-  const detectedSubscriptions = useMemo((): SubscriptionItem[] => {
-    return detectSubscriptions(transactions, currentCurrency, fxRates);
-  }, [transactions, currentCurrency, fxRates]);
-
-  const detectedSubsCount = useMemo(() => {
-    return detectedSubscriptions.length;
-  }, [detectedSubscriptions]);
-
-  const monthlySubscriptionTotal = useMemo(() => {
-    return detectedSubscriptions
-      .filter(s => s.isActive)
-      .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-  }, [detectedSubscriptions]);
-
-  /**
-   * Predictive Cashflow Runway & Liquidity Engine
-   */
-  const cashflowForecast = useMemo((): CashflowForecastSummary | null => {
-    if (transactions.length === 0) return null;
-    try {
-      return calculateCashflowForecast(transactions, detectedSubscriptions, currentCurrency, fxRates);
-    } catch (e) {
-      console.error('[useAutonomousEngine] calculateCashflowForecast failed:', e);
-      return null;
-    }
-  }, [transactions, detectedSubscriptions, currentCurrency, fxRates]);
-
-  const dailyAverageBurn = useMemo(() => {
-    return cashflowForecast?.dailyAverageBurn || 0;
-  }, [cashflowForecast]);
-
-  const projectedMonthEndBalance = useMemo(() => {
-    return cashflowForecast?.projectedMonthEndBalance || 0;
-  }, [cashflowForecast]);
-
-  const hasLiquidityWarning = useMemo(() => {
-    if (!cashflowForecast) return false;
-    return cashflowForecast.status === 'DEFICIT_WARNING' || cashflowForecast.projectedMonthEndBalance < 0;
-  }, [cashflowForecast]);
+  // Forecast & subscription detection are computed lazily inside InsightsSection
+  // to avoid pulling autonomousFinance (40KB) into the initial VaultWorkspace bundle.
+  const detectedSubscriptions = useMemo((): SubscriptionItem[] => [], []);
+  const detectedSubsCount = 0;
+  const monthlySubscriptionTotal = 0;
+  const cashflowForecast: CashflowForecastSummary | null = null;
+  const dailyAverageBurn = 0;
+  const projectedMonthEndBalance = 0;
+  const hasLiquidityWarning = false;
 
   return {
     detectedSubscriptions,

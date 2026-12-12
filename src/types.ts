@@ -23,6 +23,7 @@ export interface AssetAccount {
   investedAssets?: number; // 주식/코인/펀드 평가금액
   currency: string; // 'KRW', 'USD', etc.
   lastUpdated: string; // ISO date
+  updatedAt?: string; // ISO date for multi-device Smart Merge
   note?: string;
   accountNumberMasked?: string;
   holdings?: HoldingItem[];
@@ -67,6 +68,7 @@ export interface LedgerSpace {
   endDate?: string;
   isArchived?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface InstallmentMetadata {
@@ -102,6 +104,7 @@ export interface Transaction {
   isOverdraft?: boolean; // 마이너스 통장 관련 여부
   overdraftLimit?: number;
   fxRateAtEntry?: number; // Historical FX rate against KRW when transaction recorded
+  updatedAt?: string; // ISO date for multi-device Smart Merge
 }
 
 export interface CategoryBudget {
@@ -152,6 +155,7 @@ export interface SubscriptionItem {
   isManual?: boolean;
   isActive: boolean;
   notes?: string;
+  updatedAt?: string;
 }
 
 // Phase 4: Predictive Cashflow Forecast Models
@@ -203,6 +207,11 @@ export interface EncryptedBackupPayload {
   keyVerifier?: string; // Hex key commitment
   meta: {
     transactionCount: number;
+    accountCount?: number;
+    debtCount?: number;
+    spaceCount?: number;
+    subscriptionCount?: number;
+    snapshotFormat?: string;
     appName: string;
     envelope?: 'armored-json' | 'binary-enc';
     checksum?: string;
@@ -229,6 +238,7 @@ export interface DebtItem {
   dueDate?: string;
   notes?: string;
   lastUpdated: string;
+  updatedAt?: string;
   isActive: boolean;
 }
 
@@ -269,15 +279,33 @@ export interface AssetScreenshotMutation {
 }
 
 export interface UnencryptedBackupPayloadV2 {
-  version: '2.0';
-  format: 'vibe-backup-v2';
+  version: '2.0' | '3.0';
+  format: 'vibe-backup-v2' | 'vibe-backup-v3';
   createdAt: string;
+  deviceId?: string;
   transactions: Transaction[];
   preferences?: Record<string, any>;
   subscriptions?: SubscriptionItem[];
   assets?: Asset[];
   assetAccounts?: AssetAccount[];
   debts?: DebtItem[];
+  spaces?: LedgerSpace[];
+  activeCurrencies?: string[];
+  categoryBudgets?: Record<string, number>;
+  cardReconcileOffsets?: Record<string, number>;
+}
+
+export interface VaultSnapshotV3 extends UnencryptedBackupPayloadV2 {
+  version: '3.0';
+  format: 'vibe-backup-v3';
+  assetAccounts: AssetAccount[];
+  debts: DebtItem[];
+  spaces: LedgerSpace[];
+  subscriptions: SubscriptionItem[];
+  assets: Asset[];
+  activeCurrencies: string[];
+  categoryBudgets: Record<string, number>;
+  cardReconcileOffsets: Record<string, number>;
 }
 
 // Conversational Financial Query ("Ask AI Vault") Models

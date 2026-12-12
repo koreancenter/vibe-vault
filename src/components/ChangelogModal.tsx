@@ -1,7 +1,6 @@
-import React, { useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import React from 'react';
 import { useI18n, LanguageCode } from '../i18n';
+import { BaseModal, Badge, Button } from './ui';
 
 export const APP_VERSION = '0.1.2';
 export const CHANGELOG_SEEN_KEY = 'vibe_changelog_seen_version';
@@ -210,181 +209,124 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
   const { language, t } = useI18n();
   const copy = UI_COPY[language] || UI_COPY.en;
 
-  const handleClose = useCallback(() => {
-    onClose();
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleClose();
+  return (
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="xl"
+      titleId="changelog-modal-title"
+      kicker={copy.kicker}
+      title={copy.heading}
+      closeLabel={t('close')}
+      bodyClassName="px-6 py-6 sm:px-8 sm:py-7"
+      footer={
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="font-mono text-[10px] text-neutral-400 tracking-wide">
+            {copy.privacyFooter}
+          </span>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {copy.closeBtn}
+          </Button>
+        </div>
       }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose]);
-
-  if (!isOpen || typeof document === 'undefined') {
-    return null;
-  }
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="changelog-modal-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
-      onClick={handleClose}
     >
-      <div
-        className="w-full max-w-2xl rounded-3xl bg-[#090A0D] border border-white/[0.08] text-neutral-100 antialiased shadow-[0_32px_64px_-16px_rgba(0,0,0,0.95)] flex flex-col max-h-[90dvh] overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Scrollable Borderless Editorial Canvas */}
-        <div className="flex-1 overflow-y-auto px-7 py-8 sm:px-11 sm:py-10">
-          {/* Header */}
-          <header className="flex items-start justify-between gap-6 mb-8">
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-sky-300">
-                {copy.kicker}
-              </p>
-              <h2
-                id="changelog-modal-title"
-                className="text-2xl sm:text-[26px] font-medium tracking-tight text-white mt-2 leading-tight"
+      {/* Foreword: Net to Dot Movement Manifesto */}
+      <blockquote className="pb-7 mb-8 border-b border-white/10 text-xs text-neutral-200 font-normal leading-relaxed space-y-2.5">
+        <p>{copy.foreword}</p>
+        <div>
+          <a
+            href="https://nettodot.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-[10px] text-neutral-200 hover:text-sky-300 transition-colors underline underline-offset-4 decoration-white/30"
+          >
+            {copy.forewordLinkLabel}
+          </a>
+        </div>
+      </blockquote>
+
+      {/* Vertical Editorial Timeline */}
+      <div className="relative pl-6 sm:pl-7">
+        <span
+          aria-hidden="true"
+          className="absolute left-[2.5px] top-1.5 bottom-2 w-px bg-white/10"
+        />
+
+        <div className="flex flex-col gap-9">
+          {CHANGELOG_ENTRIES.map((entry, idx) => {
+            const isLast = idx === CHANGELOG_ENTRIES.length - 1;
+            const entryTitle = entry.title[language] || entry.title.en;
+            const entryTag = entry.tag[language] || entry.tag.en;
+            const entryNote = entry.note[language] || entry.note.en;
+            const entryHighlights = entry.highlights[language] || entry.highlights.en;
+
+            return (
+              <article
+                key={entry.version}
+                className={`relative ${isLast ? '' : 'pb-1'}`}
               >
-                {copy.heading}
-              </h2>
-            </div>
+                {/* Timeline Node */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute -left-6 sm:-left-7 top-1.5 w-1.5 h-1.5 rounded-full ${
+                    entry.isLatest
+                      ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]'
+                      : 'bg-white/40'
+                  }`}
+                />
 
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label={t('close')}
-              className="w-9 h-9 -mr-1.5 -mt-1 rounded-full flex items-center justify-center text-neutral-200 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            >
-              <X size={18} strokeWidth={1.75} />
-            </button>
-          </header>
-
-          {/* Foreword: Net to Dot Movement Manifesto */}
-          <blockquote className="mb-12 text-xs text-neutral-200 font-normal leading-relaxed border-l border-white/20 pl-4 space-y-2">
-            <p>{copy.foreword}</p>
-            <div>
-              <a
-                href="https://nettodot.org"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-[10px] text-neutral-100 hover:text-sky-300 transition-colors underline underline-offset-4 decoration-white/30"
-              >
-                {copy.forewordLinkLabel}
-              </a>
-            </div>
-          </blockquote>
-
-          {/* Vertical Editorial Timeline */}
-          <div className="relative pl-6 sm:pl-7">
-            {/* Continuous Subtle Vertical Hairline */}
-            <span
-              aria-hidden="true"
-              className="absolute left-[2.5px] top-1.5 bottom-2 w-px bg-white/10"
-            />
-
-            <div className="flex flex-col gap-8">
-              {CHANGELOG_ENTRIES.map((entry, idx) => {
-                const isLast = idx === CHANGELOG_ENTRIES.length - 1;
-                const entryTitle = entry.title[language] || entry.title.en;
-                const entryTag = entry.tag[language] || entry.tag.en;
-                const entryNote = entry.note[language] || entry.note.en;
-                const entryHighlights = entry.highlights[language] || entry.highlights.en;
-
-                return (
-                  <article
-                    key={entry.version}
-                    className={`relative ${isLast ? '' : 'pb-2'}`}
+                {/* Version, Date & Tag */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sky-300 font-mono text-xs font-medium tabular-nums">
+                    {entry.version}
+                  </span>
+                  <span aria-hidden="true" className="text-neutral-500 text-[10px]">
+                    /
+                  </span>
+                  <time
+                    dateTime={entry.date.replace(/\./g, '-')}
+                    className="text-[11px] text-neutral-300 font-mono tabular-nums"
                   >
-                    {/* Timeline Node Dot aligned on the w-px hairline */}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute -left-6 sm:-left-7 top-1.5 w-1.5 h-1.5 rounded-full ${
-                        entry.isLatest
-                          ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]'
-                          : 'bg-sky-400/70 shadow-[0_0_6px_rgba(56,189,248,0.35)]'
-                      }`}
-                    />
+                    {entry.date}
+                  </time>
+                  <Badge variant={entry.isLatest ? 'accent' : 'default'}>
+                    {entryTag}
+                  </Badge>
+                </div>
 
-                    {/* Date & Version Row */}
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <span className="text-sky-300 font-mono text-xs font-medium tabular-nums">
-                        {entry.version}
-                      </span>
-                      <span aria-hidden="true" className="text-neutral-400 text-[10px]">
-                        /
-                      </span>
-                      <time
-                        dateTime={entry.date.replace(/\./g, '-')}
-                        className="text-[10px] text-neutral-200 font-mono tabular-nums"
+                {/* Title */}
+                <h3 className="text-base text-white font-semibold tracking-tight mt-2.5 leading-snug">
+                  {entryTitle}
+                </h3>
+
+                {/* Developer's Note */}
+                <p className="text-xs sm:text-sm text-neutral-200 font-normal leading-relaxed mt-3">
+                  {entryNote}
+                </p>
+
+                {/* Borderless Typographic Highlights */}
+                <ul className="mt-4 space-y-1.5">
+                  {entryHighlights.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-baseline gap-2.5 text-xs text-neutral-300 leading-relaxed"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-mono text-sky-300 text-[10px] shrink-0"
                       >
-                        {entry.date}
-                      </time>
-                      <span aria-hidden="true" className="text-neutral-400 text-[10px]">
-                        ·
+                        —
                       </span>
-                      <span className="text-[10px] text-neutral-200 font-mono tracking-wide">
-                        {entryTag}
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="text-base text-white font-medium tracking-tight mt-2 leading-snug">
-                      {entryTitle}
-                    </h3>
-
-                    {/* Free-flowing Developer's Note */}
-                    <p className="text-sm text-neutral-100 font-normal leading-relaxed mt-3">
-                      {entryNote}
-                    </p>
-
-                    {/* Borderless Typographic Highlights */}
-                    <ul className="mt-4 space-y-1.5">
-                      {entryHighlights.map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-baseline gap-2.5 text-xs text-neutral-200 leading-relaxed"
-                        >
-                          <span aria-hidden="true" className="font-mono text-sky-300 text-[10px] shrink-0">
-                            —
-                          </span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Quiet Typographic Sign-off */}
-          <footer className="mt-12 pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <span className="font-mono text-[10px] text-neutral-200 tracking-wide">
-              {copy.privacyFooter}
-            </span>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="self-start sm:self-auto font-mono text-xs text-white hover:text-sky-300 transition-colors underline underline-offset-4 decoration-white/30 cursor-pointer"
-            >
-              {copy.closeBtn}
-            </button>
-          </footer>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
         </div>
       </div>
-    </div>,
-    document.body
+    </BaseModal>
   );
 };
 

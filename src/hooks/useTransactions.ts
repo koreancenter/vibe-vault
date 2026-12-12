@@ -5,7 +5,7 @@ import {
   deleteTransaction, 
   updateTransaction, 
   clearAllTransactions 
-} from '../db';
+} from '../storage/db';
 import { Transaction } from '../types';
 import { format } from 'date-fns';
 

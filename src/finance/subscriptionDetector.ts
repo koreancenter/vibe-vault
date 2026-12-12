@@ -4,7 +4,7 @@ import {
   loadSavedSubscriptions as loadSavedSubscriptionsFromDB,
   saveSubscriptions as saveSubscriptionsToDB,
   subscribeSavedSubscriptions,
-} from '../db';
+} from '../storage/db';
 import { convertCurrency } from '../utils';
 import { differenceInDays, addDays, isBefore } from 'date-fns';
 

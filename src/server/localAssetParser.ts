@@ -1,5 +1,5 @@
 import { generateSecureId } from '../identifiers';
-import { anonymizeFinancialInput } from '../piiSanitizer';
+import { anonymizeFinancialInput } from '../security/piiSanitizer';
 
 // Local rule-based parser for Smart Asset extraction
 export function parseAssetsWithLocalRules(rawText: string) {

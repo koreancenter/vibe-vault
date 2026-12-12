@@ -12,7 +12,7 @@ import {
   extractImageFileFromClipboard,
   extractImageFileFromDataTransfer,
   ImageSanitizationError
-} from '../src/imageSanitizer';
+} from '../src/security/imageSanitizer';
 
 describe('Image Upload Pipeline Hardening & Anti-XSS (Item #4)', () => {
   describe('Constants & Security Parameters', () => {

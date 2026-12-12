@@ -5,14 +5,14 @@ import {
   isValidImageInput,
   isValidTextInput,
   resolveGeminiApiKey,
-} from '../serverSecurity';
+} from '../security/serverSecurity';
 import {
   getCachedFxRates,
   isSupportedFxCurrency,
   type FxRateCache,
 } from '../fxRates';
 import { generateSecureId } from '../identifiers';
-import { anonymizeFinancialInput } from '../piiSanitizer';
+import { anonymizeFinancialInput } from '../security/piiSanitizer';
 import { 
   parseFinancialInputDeterministically, 
   parseFinancialText,

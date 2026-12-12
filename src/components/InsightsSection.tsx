@@ -37,7 +37,7 @@ import {
   computeFinancialAggregates,
   LUXURY_CATEGORY_COLORS
 } from '../utils';
-import { getAllAssetAccounts, getAllDebts, loadSampleData } from '../db';
+import { getAllAssetAccounts, getAllDebts, loadSampleData } from '../storage/db';
 import { useI18n } from '../i18n';
 
 import {

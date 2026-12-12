@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { translations } from '../src/i18n';
+import { translations, interpolateTranslation } from '../src/i18n';
+import { ko } from '../src/locales/ko';
+import { en } from '../src/locales/en';
 import { getCategoryLabel, getPaymentMethodLabel } from '../src/utils';
 import {
   getOnboardingProgress,
@@ -10,8 +12,31 @@ import {
 } from '../src/onboardingGuide';
 
 const HANGUL_RE = /[가-힣]/;
+const PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g;
+
+const extractPlaceholders = (text: string): string[] =>
+  Array.from(new Set(Array.from(text.matchAll(PLACEHOLDER_RE), (m) => m[1]))).sort();
 
 describe('KO + EN i18n coverage & Hangul leak guard', () => {
+  it('maintains 100% key and placeholder parity between src/locales/ko.ts and src/locales/en.ts', () => {
+    const koKeys = Object.keys(ko).sort();
+    const enKeys = Object.keys(en).sort();
+    expect(koKeys).toEqual(enKeys);
+
+    for (const key of enKeys as Array<keyof typeof en>) {
+      expect(ko[key].trim().length, `Empty ko value for "${key}"`).toBeGreaterThan(0);
+      expect(en[key].trim().length, `Empty en value for "${key}"`).toBeGreaterThan(0);
+      expect(
+        extractPlaceholders(ko[key]),
+        `Placeholder mismatch for "${key}" between ko and en`
+      ).toEqual(extractPlaceholders(en[key]));
+    }
+
+    expect(interpolateTranslation('Item {current} of {total}', { current: 2, total: 5 })).toBe(
+      'Item 2 of 5'
+    );
+  });
+
   it('translations.en contains no stray Hangul except the native Korean language option label', () => {
     const enEntries = Object.entries(translations.en);
     const leaked = enEntries.filter(([key, value]) => {

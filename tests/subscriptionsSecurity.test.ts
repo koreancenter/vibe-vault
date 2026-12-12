@@ -12,13 +12,13 @@ const createLocalStorageMock = () => {
   };
 };
 
-let dbModule: typeof import('../src/db');
-let saveSubscriptions: typeof import('../src/db').saveSubscriptions;
-let loadSavedSubscriptions: typeof import('../src/db').loadSavedSubscriptions;
-let initSubscriptionsStorage: typeof import('../src/db').initSubscriptionsStorage;
+let dbModule: typeof import('../src/storage/db');
+let saveSubscriptions: typeof import('../src/storage/db').saveSubscriptions;
+let loadSavedSubscriptions: typeof import('../src/storage/db').loadSavedSubscriptions;
+let initSubscriptionsStorage: typeof import('../src/storage/db').initSubscriptionsStorage;
 let STORAGE_KEY_SUBSCRIPTIONS: string;
 let VAULT_METADATA_SUBSCRIPTIONS_KEY: string;
-let getDB: typeof import('../src/db').getDB;
+let getDB: typeof import('../src/storage/db').getDB;
 
 describe('Phase 1: Subscriptions Encrypted Storage & Migration', () => {
   const sampleSubscriptions: SubscriptionItem[] = [
@@ -56,7 +56,7 @@ describe('Phase 1: Subscriptions Encrypted Storage & Migration', () => {
       })
     });
 
-    dbModule = await import('../src/db');
+    dbModule = await import('../src/storage/db');
     saveSubscriptions = dbModule.saveSubscriptions;
     loadSavedSubscriptions = dbModule.loadSavedSubscriptions;
     initSubscriptionsStorage = dbModule.initSubscriptionsStorage;

@@ -39,7 +39,7 @@ import {
   isValidGeminiKeyFormat,
   ENCRYPTED_STORAGE_KEY,
   SECURE_STORAGE_KEY
-} from '../src/geminiKeyManager';
+} from '../src/ai/geminiKeyManager';
 import { getAIEngineConfig, saveAIEngineConfig } from '../src/utils';
 
 describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', () => {
@@ -171,7 +171,7 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
 
   it('9. Header-only API Key Transport: testGeminiApiKeyOnline sends key in x-goog-api-key header and never in URL', async () => {
     const { vi } = await import('vitest');
-    const { testGeminiApiKeyOnline } = await import('../src/geminiKeyManager');
+    const { testGeminiApiKeyOnline } = await import('../src/ai/geminiKeyManager');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash' }] }), {
         status: 200,

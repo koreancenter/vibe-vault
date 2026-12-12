@@ -24,6 +24,46 @@ const inlineEntryCss = (): Plugin => ({
   },
 });
 
+// Fails the production client build if any browser module accidentally imports local-only server code.
+const blockServerImportsInClientBuild = (): Plugin => {
+  const serverDir = path.resolve(__dirname, 'src/server') + path.sep;
+  const serverEntry = path.resolve(__dirname, 'server.ts').replace(/\.ts$/, '');
+  const serverSecurityFile = path.resolve(__dirname, 'src/security/serverSecurity.ts').replace(/\.ts$/, '');
+  const blockedPackages = new Set(['express', 'dotenv', 'dotenv/config']);
+
+  return {
+    name: 'block-server-imports-in-client-build',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (blockedPackages.has(source)) {
+        this.error(
+          `Server-only package "${source}" cannot be bundled into the production client build (imported by ${importer ?? 'unknown'}).`,
+        );
+      }
+      if (!importer) return null;
+      const resolved = source.startsWith('.')
+        ? path.resolve(path.dirname(importer), source)
+        : source.startsWith('@/')
+          ? path.resolve(__dirname, source.slice(2))
+          : null;
+      if (!resolved) return null;
+      const normalized = resolved.replace(/\.[cm]?[jt]sx?$/, '');
+      if (
+        normalized.startsWith(serverDir)
+        || normalized === serverDir.slice(0, -1)
+        || normalized === serverEntry
+        || normalized === serverSecurityFile
+      ) {
+        this.error(
+          `Local-only server module "${source}" cannot be bundled into the production client build (imported by ${importer}).`,
+        );
+      }
+      return null;
+    },
+  };
+};
+
 export default defineConfig(({ command }) => ({
   define: command === 'build' ? { 'process.env.NODE_ENV': JSON.stringify('production') } : undefined,
   esbuild: {
@@ -32,6 +72,7 @@ export default defineConfig(({ command }) => ({
   },
   base: '/',
   plugins: [
+    blockServerImportsInClientBuild(),
     react(), 
     tailwindcss(),
     inlineEntryCss(),
@@ -97,44 +138,14 @@ export default defineConfig(({ command }) => ({
           ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^token$/, /^key$/, /^auth$/],
           // Security Hardening: Explicitly exclude dynamic, user-generated, or sensitive data routes
           runtimeCaching: [
-            // 1. Google Fonts stylesheets (Static, public typography)
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365, // 1 year
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            // 2. Google Fonts web font binaries (Static WOFF2 files)
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365, // 1 year
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            // 3. SECURITY RULE: AI Endpoints (Google Generative Language / Gemini)
+            // 1. SECURITY RULE: AI Endpoints (Google Generative Language / Gemini)
             // MUST be NetworkOnly. Under NO circumstances may AI multimodal payloads, financial prompts,
             // or OCR extraction responses be cached in CacheStorage.
             {
               urlPattern: /^https:\/\/generativelanguage\.googleapis\.com\/.*/i,
               handler: 'NetworkOnly',
             },
-            // 4. SECURITY RULE: Backend API routes (/api/* and /vibevault/api/*)
+            // 2. SECURITY RULE: Backend API routes (/api/* and /vibevault/api/*)
             // Financial balance changes, parsed transactions, receipts, or keys MUST NEVER be stored in CacheStorage.
             {
               urlPattern: /^(?:https?:\/\/[^/]+)?(?:\/vibevault)?\/api\/.*/i,
@@ -210,9 +221,6 @@ export default defineConfig(({ command }) => ({
                 id.includes('/node_modules/lucide-react/')
               ) {
                 return 'vendor-utils';
-              }
-              if (id.includes('@google/genai')) {
-                return 'vendor-ai';
               }
             }
           },

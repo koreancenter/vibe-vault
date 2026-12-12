@@ -1,5 +1,5 @@
 import { Asset, AssetType, AssetCategoryType, LaunchScreenMode, SupportedCurrency, FxRates, Transaction, AssetAccount, DebtItem } from './types';
-import { getSecureGeminiApiKey, sanitizeApiKey, maskApiKey } from './geminiKeyManager';
+import { getSecureGeminiApiKey, sanitizeApiKey, maskApiKey } from './ai/geminiKeyManager';
 import { detectCreditCardSettlement } from './finance/lightweightDetectors';
 import { DEFAULT_FX_RATES } from './fxRates';
 import { SeasonThemeId, DEFAULT_SEASON_THEME, normalizeSeasonTheme, applySeasonTheme } from './seasonTheme';
@@ -1027,7 +1027,7 @@ export {
   containsSvgOrHtmlSignatures,
   extractImageFileFromClipboard,
   extractImageFileFromDataTransfer
-} from './imageSanitizer';
+} from './security/imageSanitizer';
 export type {
   AllowedImageMimeType,
   ImageSanitizationErrorCode,
@@ -1035,5 +1035,5 @@ export type {
   SanitizationOptions,
   SanitizedImageMetadata,
   SanitizedImageOutput
-} from './imageSanitizer';
+} from './security/imageSanitizer';
 

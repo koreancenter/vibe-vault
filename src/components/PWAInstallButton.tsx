@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   ExternalLink
 } from 'lucide-react';
-import { usePWAInstall } from '../usePWAInstall';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallProps {
   theme?: 'light' | 'dark' | 'system';

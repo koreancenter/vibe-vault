@@ -5,7 +5,7 @@ import {
   sanitizeCacheStorage,
   evictAllServiceWorkerCaches,
   createOfflineSyntheticResponse
-} from '../src/usePWAInstall';
+} from '../src/hooks/usePWAInstall';
 
 describe('Service Worker Cache Isolation & Sensitive Data Pollution Prevention (Item #5)', () => {
   describe('Sensitive URL Regex Patterns', () => {
