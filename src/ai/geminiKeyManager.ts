@@ -21,6 +21,7 @@
  */
 
 import { SupportedCurrency } from '../types';
+import type { TranslationKey } from '../locales';
 import {
   decryptField,
   decryptFieldWithKey,
@@ -267,6 +268,14 @@ export function geminiHttpError(status: number): string {
   return `Google API 연결 실패 (HTTP ${status})`;
 }
 
+export function geminiHttpErrorKey(status: number): TranslationKey {
+  return status === 400 ? 'settings_ai_http_400'
+    : status === 401 || status === 403 ? 'settings_ai_http_auth'
+    : status === 404 ? 'settings_ai_http_404'
+    : status === 429 ? 'settings_ai_http_429'
+    : 'settings_ai_http_other';
+}
+
 /**
  * Tests a Gemini API key against Google's Generative Language endpoint
  * without leaking the key to logs.
@@ -274,23 +283,26 @@ export function geminiHttpError(status: number): string {
 export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-3.8-flash'): Promise<{
   valid: boolean;
   message: string;
+  messageKey: TranslationKey;
+  messageParams?: Record<string, string | number>;
   statusCode?: number;
 }> {
   const clean = sanitizeApiKey(keyToTest);
   if (!clean) {
-    return { valid: false, message: 'API 키를 입력해주세요.' };
+    return { valid: false, message: 'API 키를 입력해주세요.', messageKey: 'settings_ai_key_required' };
   }
 
   // 1. First format check
   if (!isValidGeminiKeyFormat(clean)) {
     return {
       valid: false,
-      message: 'API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.'
+      message: 'API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.',
+      messageKey: 'settings_ai_key_invalid'
     };
   }
 
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
-    return { valid: false, message: '올바른 Gemini 모델을 선택해주세요.' };
+    return { valid: false, message: '올바른 Gemini 모델을 선택해주세요.', messageKey: 'settings_ai_model_invalid' };
   }
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -311,12 +323,13 @@ export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-
       const data = await res.json();
       const parts = data?.candidates?.[0]?.content?.parts;
       if (!Array.isArray(parts) || !parts.some((part: { text?: unknown }) => typeof part.text === 'string' && part.text.trim())) {
-        return { valid: false, message: 'Gemini가 유효한 응답을 반환하지 않았습니다. 모델 설정을 확인해주세요.' };
+        return { valid: false, message: 'Gemini가 유효한 응답을 반환하지 않았습니다. 모델 설정을 확인해주세요.', messageKey: 'settings_ai_response_invalid' };
       }
-      return { valid: true, message: 'Google Gemini 모델 응답 확인 완료' };
+      return { valid: true, message: 'Google Gemini 모델 응답 확인 완료', messageKey: 'settings_ai_test_success' };
     }
 
-    return { valid: false, message: geminiHttpError(res.status), statusCode: res.status };
+    const messageKey = geminiHttpErrorKey(res.status);
+    return { valid: false, message: geminiHttpError(res.status), messageKey, messageParams: { status: res.status }, statusCode: res.status };
   } catch (err: unknown) {
     // Redact any possible key leakage in error
     const rawMsg = err instanceof Error ? err.message : String(err);
@@ -324,7 +337,9 @@ export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-
 
     return {
       valid: false,
-      message: `네트워크 연결 및 브라우저 CSP/CORS 설정을 확인해주세요: ${safeMsg}`
+      message: `네트워크 연결 및 브라우저 CSP/CORS 설정을 확인해주세요: ${safeMsg}`,
+      messageKey: 'settings_ai_network_error',
+      messageParams: { error: safeMsg }
     };
   }
 }

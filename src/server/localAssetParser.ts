@@ -19,7 +19,7 @@ export function parseAssetsWithLocalRules(rawText: string) {
   // Helper to detect billing day numbers (1-31)
   const extractBillingDay = (str: string): number | undefined => {
     const patterns = [
-      /(?:결제일|청구일|납부일|결제예정일|결제일자|bill(?:ing)?\s*(?:day|date|cycle)?|due\s*(?:day|date)?|payment\s*(?:day|date)?)(?:은|는|이|가)?\s*[:=]?\s*(\d{1,2})\s*(?:일|th|st|nd|rd)?/i,
+      /(?:결제일|청구일|납부일|결제예정일|결제일자|支払日|引落日|bill(?:ing)?\s*(?:day|date|cycle)?|due\s*(?:day|date)?|payment\s*(?:day|date)?)(?:은|는|이|가|は)?\s*[:=]?\s*(\d{1,2})\s*(?:일|日|th|st|nd|rd)?/i,
       /(\d{1,2})\s*(?:일|th|st|nd|rd)\s*(?:결제일|청구일|납부일|결제예정일|결제|bill|due)/i,
       /(?:매월|매달|every\s*month|monthly)\s*(\d{1,2})\s*(?:일|th|st|nd|rd)?/i,
       /\b(\d{1,2})\s*(?:th|st|nd|rd)\s*(?:of\s*(?:the|each|every)?\s*month)?\b/i
@@ -36,6 +36,7 @@ export function parseAssetsWithLocalRules(rawText: string) {
   };
 
   const cardPatterns = [
+    { regex: /楽天カード/i, name: '楽天カード' },
     { regex: /현대카드|\bhyundai\s*(?:card)?\b/i, name: '현대카드' },
     { regex: /신한카드|신한체크|\bshinhan\s*card\b/i, name: '신한카드' },
     { regex: /국민카드|kb국민카드|kb카드|\bkb\s*card\b|\bkookmin\s*card\b/i, name: 'KB국민카드' },
@@ -54,6 +55,7 @@ export function parseAssetsWithLocalRules(rawText: string) {
   ];
 
   const bankPatterns = [
+    { regex: /三菱UFJ銀行/i, name: '三菱UFJ銀行' },
     { regex: /신한은행|\bshinhan(?:\s*bank)?\b/i, name: '신한은행' },
     { regex: /국민은행|kb국민은행|kb은행|\bkookmin(?:\s*bank)?\b|\bkb(?:\s*bank)?\b/i, name: 'KB국민은행' },
     { regex: /우리은행|\bwoori(?:\s*bank)?\b/i, name: '우리은행' },

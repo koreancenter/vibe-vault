@@ -1,7 +1,20 @@
 import { anonymizeFinancialInput } from '../security/piiSanitizer';
 import { generateSecureId } from '../identifiers';
 import { geminiHttpError, isValidGeminiKeyFormat, redactSensitiveKey, sanitizeApiKey } from './geminiKeyManager';
+export { geminiHttpErrorKey } from './geminiKeyManager';
 import type { AIEngineConfig } from '../utils';
+import type { TranslationKey } from '../locales';
+
+export class LocalizedAiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly translationKey: TranslationKey,
+    readonly translationParams?: Record<string, string | number>,
+  ) {
+    super(message);
+    this.name = 'LocalizedAiRequestError';
+  }
+}
 
 type AiEndpoint = '/api/parse' | '/api/parse-assets' | '/api/query-intent'
   | '/api/parse-receipt' | '/api/parse-asset-screenshot';
@@ -23,13 +36,13 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
     return fetch(path, init);
   }
   if (config.provider !== 'gemini') {
-    throw new Error('Gemini 클라우드 AI만 지원합니다. 설정에서 Gemini를 선택해주세요.');
+    throw new LocalizedAiRequestError('Gemini 클라우드 AI만 지원합니다. 설정에서 Gemini를 선택해주세요.', 'settings_ai_gemini_only');
   }
 
   const key = sanitizeApiKey(config.apiKey);
-  if (!key) throw new Error('API_KEY_REQUIRED: Gemini API 키가 필요합니다.');
+  if (!key) throw new LocalizedAiRequestError('API_KEY_REQUIRED: Gemini API 키가 필요합니다.', 'settings_ai_key_required');
   if (!isValidGeminiKeyFormat(key)) {
-    throw new Error('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
+    throw new LocalizedAiRequestError('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.', 'settings_ai_key_invalid');
   }
 
   const prompts = await import('./prompts');
@@ -61,7 +74,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
     ? [{ inlineData: { data: body.image!.replace(/^data:image\/\w+;base64,/, ''), mimeType: body.mimeType || 'image/webp' } }, { text: instruction }]
     : [{ text }];
   const model = config.modelTier || 'gemini-3.8-flash';
-  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('유효하지 않은 Gemini 모델입니다.');
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new LocalizedAiRequestError('유효하지 않은 Gemini 모델입니다.', 'settings_ai_model_invalid');
   let response: Response;
   try {
     response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -75,7 +88,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
     });
   } catch (error) {
     const message = redactSensitiveKey(error instanceof Error ? error.message : String(error), key);
-    throw new Error(`Gemini 네트워크 연결 및 CSP/CORS 설정을 확인해주세요: ${message}`);
+    throw new LocalizedAiRequestError(`Gemini 네트워크 연결 및 CSP/CORS 설정을 확인해주세요: ${message}`, 'settings_ai_network_error', { error: message });
   }
   if (!response.ok) {
     return Response.json({ error: geminiHttpError(response.status) }, { status: response.status });
@@ -83,15 +96,15 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
 
   const result = await response.json();
   const resultText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (typeof resultText !== 'string') throw new Error('Gemini API 응답에 분석 결과가 없습니다.');
+  if (typeof resultText !== 'string') throw new LocalizedAiRequestError('Gemini API 응답에 분석 결과가 없습니다.', 'settings_ai_response_invalid');
   let parsed: unknown;
   try {
     parsed = JSON.parse(resultText);
   } catch {
-    throw new Error('Gemini API 응답이 올바른 JSON이 아닙니다.');
+    throw new LocalizedAiRequestError('Gemini API 응답이 올바른 JSON이 아닙니다.', 'settings_ai_response_invalid');
   }
   if (path === '/api/parse' || path === '/api/parse-assets') {
-    if (!Array.isArray(parsed)) throw new Error('Gemini API 응답 형식이 올바르지 않습니다.');
+    if (!Array.isArray(parsed)) throw new LocalizedAiRequestError('Gemini API 응답 형식이 올바르지 않습니다.', 'settings_ai_response_invalid');
     if (path === '/api/parse') {
       if (parsed.some((item) => !item || typeof item !== 'object'
         || typeof item.amount !== 'number' || !Number.isFinite(item.amount) || item.amount <= 0)) {
@@ -108,7 +121,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
       return Response.json({ items: parsed, transactions, source: 'gemini' });
     }
     if (parsed.some((item) => !item || typeof item !== 'object' || typeof item.name !== 'string' || !item.name.trim())) {
-      throw new Error('Gemini API 자산 응답 형식이 올바르지 않습니다.');
+      throw new LocalizedAiRequestError('Gemini API 자산 응답 형식이 올바르지 않습니다.', 'settings_ai_response_invalid');
     }
     const assets = parsed.map((item) => ({
       id: generateSecureId('asset'),

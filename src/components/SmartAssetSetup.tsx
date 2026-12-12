@@ -21,7 +21,6 @@ import { Asset, AssetType, Transaction, SupportedCurrency, FxRates } from '../ty
 import { 
   getUserAssets, 
   saveUserAssets, 
-  getAssetTypeKo, 
   getAIEngineConfig, 
   DEFAULT_USER_ASSETS, 
   DEFAULT_FX_RATES, 
@@ -31,42 +30,26 @@ import {
   getCurrencySymbol,
   KNOWN_CURRENCY_NAMES,
   STANDARD_CATEGORIES,
-  getCategoryKo,
   getCategoryBudgets,
   saveCategoryBudgets,
   RECOMMENDED_CATEGORY_BUDGETS,
   formatCurrency
 } from '../utils';
 import { getAllTransactions } from '../storage/db';
-import { isSameMonth, isSameYear, parseISO, format } from 'date-fns';
+import { isSameMonth, isSameYear, parseISO } from 'date-fns';
 import { SubscriptionManagerSection } from './SubscriptionManagerSection';
 import { detectSubscriptions } from '../autonomousFinance';
+import { getLocalizedCurrencyName, useI18n } from '../i18n';
+import { ASSET_OVERDRAFT_NAME_PATTERN, INSTITUTION_CURRENCY_PATTERNS } from '../assetDetection';
 
-/**
- * 1. Institution Currency Mapping Rule:
- * Lightweight dictionary / regex detector for institution keywords
- */
-export const INSTITUTION_CURRENCY_PATTERNS: Array<{
-  currency: SupportedCurrency;
-  pattern: RegExp;
-  label: string;
-}> = [
-  { 
-    currency: 'IDR', 
-    pattern: /(bni|bca|mandiri|bri|cimb niaga|jenius|permata|gopay|ovo|dana)/i,
-    label: '인도네시아 루피아 (IDR)'
-  },
-  { 
-    currency: 'USD', 
-    pattern: /(schwab|chase|boa|bank of america|robinhood|fidelity|wise|paypal)/i,
-    label: '미국 달러 (USD)'
-  },
-  { 
-    currency: 'KRW', 
-    pattern: /(국민|신한|우리|하나|농협|카카오|토스|케이뱅크|기업|우체국|현대|삼성)/i,
-    label: '대한민국 원 (KRW)'
-  },
-];
+export { INSTITUTION_CURRENCY_PATTERNS } from '../assetDetection';
+
+const ASSET_TYPE_KEYS = {
+  BANK: 'asset_type_bank',
+  CARD: 'asset_type_card',
+  CASH: 'asset_type_cash',
+  OTHER: 'asset_type_other',
+} as const;
 
 /**
  * Automatically detects currency from account / institution keyword
@@ -129,6 +112,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
   currencySymbol,
   onBudgetChanged,
 }) => {
+  const { t, language, getLocalizedCategory } = useI18n();
   const isLight = theme === 'light';
   const effectiveCurrency = currencySymbol || getUserPreferences().currencySymbol || 'KRW';
   const currSymbol = effectiveCurrency === 'KRW' ? '₩' : effectiveCurrency === 'USD' ? '$' : `${effectiveCurrency} `;
@@ -153,7 +137,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
   }, [showAddModal]);
 
   const now = new Date();
-  const currentMonthName = format(now, 'M월');
+  const locale = language === 'eu' ? 'en-GB' : language;
+  const currentMonthName = new Intl.DateTimeFormat(locale, { month: 'long' }).format(now);
 
   // Load budgets & transactions
   const loadData = () => {
@@ -229,7 +214,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
   const handleSaveEdit = (category: string) => {
     const numeric = parseInt(editLimitValue.replace(/[^0-9]/g, ''), 10);
     if (isNaN(numeric) || numeric < 0) {
-      setBanner({ type: 'error', message: '올바른 예산 금액을 입력해주세요.' });
+      setBanner({ type: 'error', message: t('asset_budget_invalid') });
       return;
     }
 
@@ -238,7 +223,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
     setEditingCategory(null);
     setBanner({
       type: 'success',
-      message: `'${getCategoryKo(category)}' 월간 예산이 ${currSymbol}${numeric.toLocaleString()}으로 변경되었습니다.`
+      message: t('asset_budget_updated', { category: getLocalizedCategory(category), amount: `${currSymbol}${numeric.toLocaleString()}` })
     });
   };
 
@@ -256,7 +241,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
     updateBudgetsState(updated);
     setBanner({
       type: 'info',
-      message: `'${getCategoryKo(category)}' 예산 설정이 삭제되었습니다.`
+      message: t('asset_budget_deleted', { category: getLocalizedCategory(category) })
     });
   };
 
@@ -265,7 +250,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
     updateBudgetsState(RECOMMENDED_CATEGORY_BUDGETS);
     setBanner({
       type: 'success',
-      message: '카테고리 예산이 기본 권장값으로 초기화되었습니다.'
+      message: t('asset_budget_reset_done')
     });
   };
 
@@ -273,7 +258,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
   const handleAddBudget = () => {
     const numeric = parseInt(newLimitValue.replace(/[^0-9]/g, ''), 10);
     if (isNaN(numeric) || numeric <= 0) {
-      setBanner({ type: 'error', message: '0원 이상의 예산 한도를 입력해주세요.' });
+      setBanner({ type: 'error', message: t('asset_budget_positive') });
       return;
     }
 
@@ -282,7 +267,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
     setShowAddModal(false);
     setBanner({
       type: 'success',
-      message: `'${getCategoryKo(newCategoryKey)}' 카테고리에 월 ${currSymbol}${numeric.toLocaleString()} 예산이 설정되었습니다.`
+      message: t('asset_budget_added', { category: getLocalizedCategory(newCategoryKey), amount: `${currSymbol}${numeric.toLocaleString()}` })
     });
   };
 
@@ -306,16 +291,16 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <h2 className="text-xs font-semibold tracking-tight text-white">
-                월간 예산
+                {t('tab_monthly_budget')}
               </h2>
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
                 isLight ? 'bg-neutral-200 text-neutral-800' : 'bg-white/[0.06] text-neutral-100 border border-white/[0.08]'
               }`}>
-                {currentMonthName} 현황
+                {t('asset_budget_month_status', { month: currentMonthName })}
               </span>
             </div>
             <p className={`text-[11px] truncate ${isLight ? 'text-slate-600' : 'text-neutral-200'}`}>
-              카테고리별 지출 한도 및 잔여 예산 관리
+              {t('asset_budget_desc')}
             </p>
           </div>
         </div>
@@ -324,16 +309,16 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
           <button
             type="button"
             onClick={handleResetDefaults}
-            aria-label="권장 기본 예산으로 초기화"
+            aria-label={t('asset_budget_reset')}
             className={`p-1.5 rounded-lg text-xs flex items-center gap-1 transition-all active:scale-95 cursor-pointer ${
               isLight 
                 ? 'hover:bg-slate-100 text-slate-600 hover:text-slate-900' 
                 : 'hover:bg-white/[0.06] text-neutral-200 hover:text-white'
             }`}
-            title="권장 기본 예산으로 초기화"
+            title={t('asset_budget_reset')}
           >
             <RotateCcw size={12} />
-            <span className="hidden sm:inline text-[11px]">기본값</span>
+            <span className="hidden sm:inline text-[11px]">{t('default')}</span>
           </button>
 
           <button
@@ -348,7 +333,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
             className="h-8 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-white transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={13} />
-            <span>직접 추가</span>
+            <span>{t('asset_add_manual')}</span>
           </button>
         </div>
       </div>
@@ -377,7 +362,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
       <div className="py-2 space-y-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className={`font-medium ${isLight ? 'text-slate-700' : 'text-neutral-100'}`}>
-            총 예산 잔여액
+            {t('asset_budget_total_remaining')}
           </span>
           <span className={`font-semibold tabular-nums ${
             overallStats.isOver 
@@ -385,8 +370,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
               : 'text-white'
           }`}>
             {overallStats.isOver 
-              ? `${currSymbol}${Math.abs(overallStats.remaining).toLocaleString()} 초과!` 
-              : `${currSymbol}${overallStats.remaining.toLocaleString()} 남음 (${overallStats.remainingPercent}%)`}
+              ? t('asset_budget_over', { amount: `${currSymbol}${Math.abs(overallStats.remaining).toLocaleString()}` })
+              : t('asset_budget_remaining_percent', { amount: `${currSymbol}${overallStats.remaining.toLocaleString()}`, percent: overallStats.remainingPercent })}
           </span>
         </div>
 
@@ -409,9 +394,9 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
         <div className={`flex items-center justify-between text-xs font-normal ${
           isLight ? 'text-slate-500' : 'text-neutral-200'
         }`}>
-          <span>총 지출: <strong className={isLight ? 'text-slate-800' : 'text-white'}>{currSymbol}{overallStats.totalSpent.toLocaleString()}</strong></span>
-          <span>총 한도: <strong className={isLight ? 'text-slate-800' : 'text-white'}>{currSymbol}{overallStats.totalBudget.toLocaleString()}</strong></span>
-          <span>소진율: <strong className={overallStats.isOver ? 'text-amber-300' : 'text-white'}>{overallStats.spentPercent}%</strong></span>
+          <span>{t('asset_budget_total_spent')}: <strong className={isLight ? 'text-slate-800' : 'text-white'}>{currSymbol}{overallStats.totalSpent.toLocaleString()}</strong></span>
+          <span>{t('asset_budget_total_limit')}: <strong className={isLight ? 'text-slate-800' : 'text-white'}>{currSymbol}{overallStats.totalBudget.toLocaleString()}</strong></span>
+          <span>{t('asset_budget_spent_percent')}: <strong className={overallStats.isOver ? 'text-amber-300' : 'text-white'}>{overallStats.spentPercent}%</strong></span>
         </div>
       </div>
 
@@ -423,7 +408,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
               <ArrowRight size={15} className="text-white" strokeWidth={1.5} />
             </div>
             <p className="text-xs text-neutral-200 font-normal">
-              설정된 카테고리 예산이 없습니다. 우측 상단 '예산 추가'를 눌러 시작해보세요.
+              {t('asset_budget_empty')}
             </p>
           </div>
         ) : (
@@ -446,9 +431,9 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                   <div className="flex items-center justify-between text-[11px]">
                     <div className="flex items-center gap-1.5 font-semibold text-white">
                       <span>{getCategoryEmoji(category)}</span>
-                      <span>{getCategoryKo(category)} 한도 수정</span>
+                      <span>{t('asset_budget_edit_category', { category: getLocalizedCategory(category) })}</span>
                     </div>
-                    <span className="text-[10px] text-neutral-200">ESC로 취소</span>
+                    <span className="text-[10px] text-neutral-200">{t('asset_escape_cancel')}</span>
                   </div>
                   
                   <div className="flex items-center gap-2">
@@ -461,7 +446,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                         className={`w-full pl-6 pr-2 py-1 rounded-md text-xs font-bold outline-none border ${
                           isLight ? 'bg-white border-slate-300 text-slate-900' : 'bg-white/[0.03] border-white/[0.12] text-white'
                         }`}
-                        placeholder="예: 500000"
+                        placeholder={t('asset_example_amount', { amount: '500000' })}
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSaveEdit(category);
@@ -475,12 +460,12 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                       className="px-2.5 py-1 bg-white text-black hover:bg-neutral-100 font-semibold text-xs rounded-lg flex items-center gap-1 active:scale-95 transition-all shadow-xs cursor-pointer"
                     >
                       <Check size={12} />
-                      <span>확인</span>
+                      <span>{t('asset_confirm')}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingCategory(null)}
-                      aria-label="수정 취소"
+                      aria-label={t('asset_cancel_edit')}
                       className={`p-1 rounded-md text-xs cursor-pointer ${
                         isLight ? 'text-slate-600 hover:bg-slate-200' : 'text-neutral-200 hover:bg-white/10 hover:text-white'
                       }`}
@@ -491,7 +476,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
 
                   {/* Quick Adjust Buttons */}
                   <div className="flex items-center gap-1 pt-0.5 flex-wrap">
-                    <span className="text-[10px] text-neutral-200 mr-0.5">빠른 증감:</span>
+                    <span className="text-[10px] text-neutral-200 mr-0.5">{t('asset_budget_quick_adjust')}</span>
                     {[+50000, +100000, +500000, -50000].map((adj) => (
                       <button
                         key={adj}
@@ -503,7 +488,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                             : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-neutral-100'
                         }`}
                       >
-                        {adj > 0 ? `+${adj / 10000}만` : `${adj / 10000}만`}
+                        {adj > 0 ? '+' : ''}{adj.toLocaleString(locale)}
                       </button>
                     ))}
                   </div>
@@ -523,8 +508,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                 {/* 1. [Icon] + [Category Name] */}
                 <div className="flex items-center gap-2 w-28 sm:w-32 shrink-0 min-w-0">
                   <span className="text-sm select-none shrink-0">{getCategoryEmoji(category)}</span>
-                  <span className={`text-xs font-semibold truncate ${isLight ? 'text-slate-900' : 'text-white'}`} title={getCategoryKo(category)}>
-                    {getCategoryKo(category)}
+                  <span className={`text-xs font-semibold truncate ${isLight ? 'text-slate-900' : 'text-white'}`} title={getLocalizedCategory(category)}>
+                    {getLocalizedCategory(category)}
                   </span>
                 </div>
 
@@ -566,8 +551,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                     isOver ? 'text-amber-300' : isLight ? 'text-slate-600' : 'text-neutral-200'
                   }`}>
                     {isOver 
-                      ? `${currSymbol}${Math.abs(remaining).toLocaleString()} 초과` 
-                      : `잔여 ${currSymbol}${remaining.toLocaleString()}`}
+                      ? t('asset_budget_over', { amount: `${currSymbol}${Math.abs(remaining).toLocaleString()}` })
+                      : t('asset_budget_remaining', { amount: `${currSymbol}${remaining.toLocaleString()}` })}
                   </div>
                 </div>
 
@@ -579,8 +564,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                     className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
                       isLight ? 'hover:bg-slate-200 text-slate-500' : 'hover:bg-white/[0.08] text-neutral-200 hover:text-white'
                     }`}
-                    title="한도 수정"
-                    aria-label={`${getCategoryKo(category)} 한도 수정`}
+                    title={t('asset_budget_edit_limit')}
+                    aria-label={t('asset_budget_edit_category', { category: getLocalizedCategory(category) })}
                   >
                     <Pencil size={12} />
                   </button>
@@ -588,8 +573,8 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                     type="button"
                     onClick={() => handleDeleteBudget(category)}
                     className="p-1.5 rounded-lg text-neutral-200 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-                    title="예산 삭제"
-                    aria-label={`${getCategoryKo(category)} 예산 삭제`}
+                    title={t('asset_budget_delete')}
+                    aria-label={t('asset_budget_delete_category', { category: getLocalizedCategory(category) })}
                   >
                     <Trash2 size={12} />
                   </button>
@@ -605,13 +590,13 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
         <div ref={addBudgetFormRef} className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] space-y-2.5 animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
             <h3 className="text-xs font-semibold text-white">
-              새 카테고리 예산 설정
+              {t('asset_budget_new_category')}
             </h3>
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
               className="text-neutral-200 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
-              aria-label="닫기"
+              aria-label={t('close')}
             >
               <X size={14} />
             </button>
@@ -620,7 +605,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
           <div className="space-y-2.5">
             <div>
               <label className="text-xs font-medium block mb-1 text-neutral-100">
-                카테고리 선택
+                {t('asset_category_select')}
               </label>
               <select
                 value={newCategoryKey}
@@ -629,7 +614,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
               >
                 {STANDARD_CATEGORIES.map((cat) => (
                   <option key={cat.key} value={cat.key} className="bg-[#111217] text-white">
-                    {cat.emoji} {cat.nameKo} {budgets[cat.key] !== undefined ? ' - 기존 설정 덮어쓰기' : ''}
+                    {cat.emoji} {getLocalizedCategory(cat.key)} {budgets[cat.key] !== undefined ? ` - ${t('asset_budget_overwrite')}` : ''}
                   </option>
                 ))}
               </select>
@@ -637,7 +622,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
 
             <div>
               <label className="text-xs font-medium block mb-1 text-neutral-100">
-                월간 지출 한도 ({currSymbol})
+                {t('asset_budget_monthly_limit', { currency: currSymbol })}
               </label>
               <div className="relative flex items-center">
                 <span className="absolute left-3 text-xs font-semibold select-none pointer-events-none text-neutral-200">{currSymbol}</span>
@@ -645,7 +630,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                   type="number"
                   value={newLimitValue}
                   onChange={(e) => setNewLimitValue(e.target.value)}
-                  placeholder="예: 300000"
+                  placeholder={t('asset_example_amount', { amount: '300000' })}
                   className="h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl pl-8 pr-3 text-xs text-white placeholder:text-neutral-300 w-full font-semibold outline-none focus:border-white/25 transition-colors"
                 />
               </div>
@@ -663,7 +648,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                         : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-neutral-100'
                     }`}
                   >
-                    {amt / 10000}만원
+                    {amt.toLocaleString(locale)}
                   </button>
                 ))}
               </div>
@@ -675,14 +660,14 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
                 onClick={() => setShowAddModal(false)}
                 className="py-2 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white text-xs font-medium cursor-pointer"
               >
-                취소
+                {t('cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleAddBudget}
                 className="py-2 px-4 rounded-xl bg-white hover:bg-neutral-100 text-black font-semibold text-xs transition-all shadow-sm cursor-pointer"
               >
-                등록 완료
+                {t('asset_register')}
               </button>
             </div>
           </div>
@@ -707,6 +692,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
   fxRates,
   initialSubTab
 }) => {
+  const { t, language } = useI18n();
   const isLight = theme === 'light';
   const [activeSection, setActiveSection] = useState<'assets' | 'budget' | 'subscriptions'>(initialSubTab || 'assets');
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -871,14 +857,14 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
     if (!SpeechRecognition) {
       setBanner({
         type: 'error',
-        message: '이 브라우저에서는 음성 인식을 지원하지 않습니다.'
+        message: t('asset_voice_unsupported')
       });
       return;
     }
 
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = 'ko-KR';
+      recognition.lang = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', eu: 'en-GB' }[language];
       recognition.interimResults = true;
       recognition.continuous = false;
 
@@ -920,9 +906,11 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
     setIsAnalyzing(true);
     setBanner(null);
 
+    let AiRequestError: typeof import('../ai/aiRequest').LocalizedAiRequestError | undefined;
     try {
       const config = getAIEngineConfig();
-      const { fetchAiEndpoint } = await import('../ai/aiRequest');
+      const { fetchAiEndpoint, LocalizedAiRequestError, geminiHttpErrorKey } = await import('../ai/aiRequest');
+      AiRequestError = LocalizedAiRequestError;
       const response = await fetchAiEndpoint('/api/parse-assets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -933,8 +921,10 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
       });
 
       if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || `서버 오류 (${response.status})`);
+        const key = config.engineType === 'byok'
+          ? geminiHttpErrorKey(response.status)
+          : response.status === 400 ? 'asset_request_invalid' : 'asset_server_error';
+        throw new LocalizedAiRequestError(t(key, { status: response.status }), key, { status: response.status });
       }
 
       const data = await response.json();
@@ -943,7 +933,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
       if (incoming.length === 0) {
         setBanner({
           type: 'error',
-          message: '자산을 감지하지 못했습니다. 은행/카드명과 결제일을 포함해 입력해 주세요.'
+          message: t('asset_analysis_empty')
         });
         return;
       }
@@ -985,13 +975,15 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
       setInputText('');
       setBanner({
         type: 'success',
-        message: `자산 등록 완료: ${newCount > 0 ? `${newCount}개 추가` : ''}${newCount > 0 && updatedCount > 0 ? ', ' : ''}${updatedCount > 0 ? `${updatedCount}개 업데이트` : ''}`
+        message: t('asset_analysis_done', { added: newCount, updated: updatedCount })
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setBanner({
         type: 'error',
-        message: err.message || '자산 분석 중 오류가 발생했습니다.'
+        message: AiRequestError && err instanceof AiRequestError
+          ? t(err.translationKey, err.translationParams)
+          : err instanceof Error && err.message ? err.message : t('asset_analysis_error')
       });
     } finally {
       setIsAnalyzing(false);
@@ -1052,7 +1044,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
 
     const updated = assets.map(a => {
       if (a.id === editingId) {
-        const isOverdraftAsset = a.isOverdraft || (validBal !== undefined && validBal < 0) || /(?:마통|마이너스|한도대출)/i.test(editName);
+        const isOverdraftAsset = a.isOverdraft || (validBal !== undefined && validBal < 0) || ASSET_OVERDRAFT_NAME_PATTERN.test(editName);
         return {
           ...a,
           name: editName.trim(),
@@ -1095,7 +1087,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
     const rawBal = manualBalance.trim().replace(/,/g, '');
     const numBal = rawBal ? parseFloat(rawBal) : undefined;
     const validBal = numBal !== undefined && !isNaN(numBal) ? numBal : undefined;
-    const isOverdraftAsset = (validBal !== undefined && validBal < 0) || /(?:마통|마이너스|한도대출)/i.test(manualName);
+    const isOverdraftAsset = (validBal !== undefined && validBal < 0) || ASSET_OVERDRAFT_NAME_PATTERN.test(manualName);
 
     const newAsset: Asset = {
       id: generateSecureId('asset-manual'),
@@ -1119,7 +1111,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
     setShowManualAdd(false);
     setBanner({
       type: 'success',
-      message: `'${newAsset.name}' 자산이 ${newAsset.currency} 통화로 등록되었습니다.`
+      message: t('asset_added', { name: newAsset.name, currency: newAsset.currency || effectiveCurrency })
     });
   };
 
@@ -1132,7 +1124,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
     updateAssetsState(DEFAULT_USER_ASSETS);
     setBanner({
       type: 'success',
-      message: '기본 권장 설정으로 복원되었습니다.'
+      message: t('asset_reset_done')
     });
   };
 
@@ -1164,7 +1156,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
               : 'bg-white/[0.02] text-neutral-200 hover:text-white hover:bg-white/[0.05] font-medium border-white/[0.08]'
           }`}
         >
-          <span>보유 자산</span>
+          <span>{t('asset_holdings')}</span>
           <span className={`text-xs px-1.5 py-0.2 rounded-full font-medium ${
             activeSection === 'assets'
               ? 'bg-white/[0.12] text-white'
@@ -1184,7 +1176,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
               : 'bg-white/[0.02] text-neutral-200 hover:text-white hover:bg-white/[0.05] font-medium border-white/[0.08]'
           }`}
         >
-          <span>월간 예산</span>
+          <span>{t('tab_monthly_budget')}</span>
         </button>
 
         <button
@@ -1197,7 +1189,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
               : 'bg-white/[0.02] text-neutral-200 hover:text-white hover:bg-white/[0.05] font-medium border-white/[0.08]'
           }`}
         >
-          <span>고정 구독</span>
+          <span>{t('asset_subscriptions')}</span>
           {subscriptionsCount > 0 && (
             <span className={`text-xs px-1.5 py-0.2 rounded-full font-medium ${
               activeSection === 'subscriptions'
@@ -1244,7 +1236,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                     handleAnalyzeAssets();
                   }
                 }}
-                placeholder="e.g., 주거래: 신한은행, 외화: BNI 생활비 통장, 카드: 현대카드(14일)"
+                placeholder={t('asset_input_placeholder')}
                 className={`w-full rounded-xl px-3 py-2 text-xs outline-none resize-none leading-relaxed border transition-all ${
                   isLight
                     ? 'bg-slate-50/70 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-slate-400'
@@ -1255,7 +1247,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
 
             <div className="flex items-center justify-between gap-2">
               <span className={`text-xs truncate font-normal ${isLight ? 'text-slate-500' : 'text-neutral-200'}`}>
-                결제 문자나 문장을 입력하면 AI가 통화 및 자산을 자동 등록합니다
+                {t('asset_input_hint')}
               </span>
               <button
                 type="button"
@@ -1271,10 +1263,10 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                 {isAnalyzing ? (
                   <>
                     <Loader2 size={12} className="animate-spin" />
-                    <span>분석 중...</span>
+                    <span>{t('asset_analyzing')}</span>
                   </>
                 ) : (
-                  <span>자산 분석 및 등록</span>
+                  <span>{t('asset_analyze')}</span>
                 )}
               </button>
             </div>
@@ -1297,7 +1289,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
             <div className="flex items-center justify-between pt-1 px-0.5">
               <div className="flex items-center gap-2">
                 <span className={`text-xs font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                  등록된 자산 목록
+                  {t('asset_registered_list')}
                 </span>
                 <span className={`text-xs font-medium ${isLight ? 'text-slate-500' : 'text-neutral-200'}`}>
                   {assets.filter(a => a.enabled).length}/{assets.length}
@@ -1317,12 +1309,12 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                   className="h-8 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-white transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus size={13} />
-                  <span>직접 추가</span>
+                  <span>{t('asset_add_manual')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleResetDefaults}
-                  title="기본 설정으로 복원"
+                  title={t('asset_reset')}
                   className={`text-xs p-0.5 transition-colors cursor-pointer ${
                     isLight ? 'text-slate-500 hover:text-slate-700' : 'text-neutral-200 hover:text-white'
                   }`}
@@ -1338,12 +1330,12 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                 <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-semibold text-white">
-                      새 자산 직접 추가
+                      {t('asset_add_new')}
                     </h3>
                     {detectedCurrency && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-white border border-white/15 flex items-center gap-1 font-medium animate-in fade-in">
                         <ArrowRight size={10} className="text-white" />
-                        <span>{detectedCurrency} 자동 감지</span>
+                        <span>{t('asset_currency_detected', { currency: detectedCurrency })}</span>
                       </span>
                     )}
                   </div>
@@ -1351,7 +1343,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                     type="button"
                     onClick={() => setShowManualAdd(false)} 
                     className="text-neutral-200 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
-                    aria-label="닫기"
+                    aria-label={t('close')}
                   >
                     <X size={14} />
                   </button>
@@ -1366,14 +1358,14 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                       id="manual-asset-name-input"
                       value={manualName}
                       onChange={(e) => handleManualNameChange(e.target.value)}
-                      placeholder="자산명 (예: BNI 생활비 통장, 신한 주거래)"
+                      placeholder={t('asset_name_placeholder')}
                       className="h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl pl-3 pr-8 text-xs text-white placeholder:text-neutral-300 w-full outline-none focus:border-white/25 transition-all"
                     />
                     <button
                       type="button"
                       onClick={toggleManualVoiceInput}
-                      title={isListeningManual ? '음성 입력 중지' : '음성으로 자산명 입력 (예: BNI 생활비 통장)'}
-                      aria-label={isListeningManual ? '음성 입력 중지' : '음성으로 자산명 입력'}
+                      title={t(isListeningManual ? 'asset_voice_stop' : 'asset_voice_input')}
+                      aria-label={t(isListeningManual ? 'asset_voice_stop' : 'asset_voice_input')}
                       className={`absolute right-1.5 p-1 rounded-lg transition-all ${
                         isListeningManual 
                           ? 'bg-white/20 text-white animate-pulse' 
@@ -1391,10 +1383,10 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                     onChange={(e) => setManualType(e.target.value as AssetType)}
                     className="h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 text-xs text-white placeholder:text-neutral-300 w-full outline-none focus:border-white/25 transition-all"
                   >
-                    <option value="BANK" className="bg-[#111217] text-white">은행 계좌</option>
-                    <option value="CARD" className="bg-[#111217] text-white">신용/체크카드</option>
-                    <option value="CASH" className="bg-[#111217] text-white">현금</option>
-                    <option value="OTHER" className="bg-[#111217] text-white">기타 자산</option>
+                    <option value="BANK" className="bg-[#111217] text-white">{t('asset_type_bank')}</option>
+                    <option value="CARD" className="bg-[#111217] text-white">{t('asset_type_card')}</option>
+                    <option value="CASH" className="bg-[#111217] text-white">{t('asset_type_cash')}</option>
+                    <option value="OTHER" className="bg-[#111217] text-white">{t('asset_type_other')}</option>
                   </select>
 
                   {/* 3. Currency Selector with Auto-Selection & Manual Override */}
@@ -1410,7 +1402,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                   >
                     {availableCurrenciesList.map((curr) => {
                       const sym = getCurrencySymbol(curr);
-                      const name = KNOWN_CURRENCY_NAMES[curr]?.nameKo || curr;
+                      const name = KNOWN_CURRENCY_NAMES[curr] ? getLocalizedCurrencyName(curr, language) : curr;
                       return (
                         <option key={curr} value={curr} className="bg-[#111217] text-white">
                           {curr} ({sym}) - {name}
@@ -1442,7 +1434,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                 {manualType === 'CARD' && (
                   <div className="flex items-center gap-2 pt-1">
                     <span className="text-xs font-medium text-neutral-100">
-                      카드 결제일:
+                      {t('asset_card_billing_day')}:
                     </span>
                     <div className="flex items-center gap-1">
                       <input
@@ -1454,7 +1446,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                         placeholder="1~31"
                         className="h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 text-xs text-white placeholder:text-neutral-300 w-24 text-center outline-none focus:border-white/25"
                       />
-                      <span className="text-xs text-neutral-200">일</span>
+                      <span className="text-xs text-neutral-200">{t('asset_day_unit')}</span>
                     </div>
                   </div>
                 )}
@@ -1463,7 +1455,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
                   <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
                     <span className="text-xs font-semibold tracking-wider text-neutral-200">
-                      통화 선택:
+                      {t('asset_currency_select')}:
                     </span>
                     {['KRW', 'IDR', 'USD', 'JPY', 'EUR'].map((code) => {
                       const isSelected = manualCurrency === code;
@@ -1494,7 +1486,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                       onClick={() => setShowManualAdd(false)}
                       className="py-2 px-3 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white text-xs font-medium cursor-pointer"
                     >
-                      취소
+                      {t('cancel')}
                     </button>
                     <button
                       type="button"
@@ -1503,7 +1495,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                       disabled={!manualName.trim()}
                       className="py-2 px-4 rounded-xl bg-white hover:bg-neutral-100 text-black font-semibold text-xs transition-all shadow-sm disabled:bg-white/35 disabled:text-black cursor-pointer"
                     >
-                      등록 완료
+                      {t('asset_register')}
                     </button>
                   </div>
                 </div>
@@ -1516,7 +1508,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                   <Wallet size={15} className="text-white" strokeWidth={1.5} />
                 </div>
                 <p className="text-xs text-neutral-200 font-normal">
-                  등록된 자산이 없습니다. 상단 입력창에 결제 문자나 문장을 입력해 등록하세요.
+                  {t('asset_empty')}
                 </p>
               </div>
             ) : (
@@ -1541,10 +1533,10 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                               isLight ? 'bg-white border-slate-300 text-slate-900' : 'bg-white/[0.04] border-white/15 text-white'
                             }`}
                           >
-                            <option value="BANK" className="bg-[#111217] text-white">은행</option>
-                            <option value="CARD" className="bg-[#111217] text-white">카드</option>
-                            <option value="CASH" className="bg-[#111217] text-white">현금</option>
-                            <option value="OTHER" className="bg-[#111217] text-white">기타</option>
+                            <option value="BANK" className="bg-[#111217] text-white">{t('asset_type_bank')}</option>
+                            <option value="CARD" className="bg-[#111217] text-white">{t('asset_type_card')}</option>
+                            <option value="CASH" className="bg-[#111217] text-white">{t('asset_type_cash')}</option>
+                            <option value="OTHER" className="bg-[#111217] text-white">{t('asset_type_other')}</option>
                           </select>
 
                           {/* Name Input */}
@@ -1556,7 +1548,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                               if (e.key === 'Enter') handleSaveEdit();
                               if (e.key === 'Escape') handleCancelEdit();
                             }}
-                            placeholder="자산명"
+                            placeholder={t('asset_name')}
                             autoFocus
                             className={`text-xs font-semibold px-2.5 py-1 rounded-lg border outline-none flex-1 min-w-[120px] ${
                               isLight ? 'bg-white border-slate-300 text-slate-900 focus:border-slate-500' : 'bg-white/[0.04] border-white/15 text-white focus:border-white/30'
@@ -1607,12 +1599,12 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                                 max={31}
                                 value={editBillingDay}
                                 onChange={(e) => setEditBillingDay(e.target.value)}
-                                placeholder="결제일"
+                                placeholder={t('asset_billing_day')}
                                 className={`text-xs px-1.5 py-1 rounded-lg border outline-none w-12 text-center ${
                                   isLight ? 'bg-white border-slate-300 text-slate-900' : 'bg-white/[0.04] border-white/15 text-white'
                                 }`}
                               />
-                              <span className="text-[10px] text-neutral-200">일</span>
+                              <span className="text-[10px] text-neutral-200">{t('asset_day_unit')}</span>
                             </div>
                           )}
                         </div>
@@ -1624,8 +1616,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                             className={`p-1.5 rounded-lg text-xs font-bold transition-colors ${
                               isLight ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-white text-black hover:bg-neutral-100'
                             }`}
-                            title="저장"
-                            aria-label="수정 내용 저장"
+                            title={t('save')}
+                            aria-label={t('asset_save_edit')}
                           >
                             <Check size={12} />
                           </button>
@@ -1635,8 +1627,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                             className={`p-1.5 rounded-lg text-xs transition-colors ${
                               isLight ? 'text-slate-600 hover:bg-slate-200' : 'text-neutral-200 hover:bg-white/10 hover:text-white'
                             }`}
-                            title="취소"
-                            aria-label="수정 취소"
+                            title={t('cancel')}
+                            aria-label={t('asset_cancel_edit')}
                           >
                             <X size={12} />
                           </button>
@@ -1661,7 +1653,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                           <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded whitespace-nowrap ${
                             isLight ? 'bg-slate-100 text-slate-700' : 'bg-white/[0.06] text-neutral-100'
                           }`}>
-                            {getAssetTypeKo(asset.type)}
+                            {t(ASSET_TYPE_KEYS[asset.type])}
                           </span>
                         </div>
 
@@ -1671,7 +1663,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                           className={`text-xs font-semibold whitespace-nowrap truncate cursor-pointer hover:underline ${
                             isLight ? 'text-slate-900' : 'text-white'
                           }`}
-                          title="클릭하여 수정"
+                          title={t('asset_click_edit')}
                         >
                           {asset.name}
                         </span>
@@ -1690,9 +1682,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                               ? 'border-slate-200 bg-slate-100 text-slate-600'
                               : 'border-white/[0.08] bg-white/[0.03] text-neutral-100 font-mono tracking-tight'
                           }`}>
-                            {asset.balance !== undefined && asset.balance < 0
-                              ? `마이너스 대출 이용 중${asset.overdraftLimit ? ` (한도 ${formatCurrency(asset.overdraftLimit, asset.currency || effectiveCurrency)})` : ''}`
-                              : `마이너스 통장${asset.overdraftLimit ? ` (한도 ${formatCurrency(asset.overdraftLimit, asset.currency || effectiveCurrency)})` : ''}`}
+                            {t(asset.balance !== undefined && asset.balance < 0 ? 'asset_overdraft_active' : 'asset_overdraft')}
+                            {asset.overdraftLimit ? ` (${t('asset_overdraft_limit', { amount: formatCurrency(asset.overdraftLimit, asset.currency || effectiveCurrency) })})` : ''}
                           </span>
                         )}
 
@@ -1712,7 +1703,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                           <span className={`text-xs whitespace-nowrap shrink-0 font-normal ${
                             isLight ? 'text-slate-500' : 'text-neutral-200'
                           }`}>
-                            ({asset.billingDay}일)
+                            ({t('asset_billing_day_value', { day: asset.billingDay })})
                           </span>
                         )}
 
@@ -1723,8 +1714,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                           className={`p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${
                             isLight ? 'text-slate-600 hover:text-slate-900' : 'text-neutral-200 hover:text-white'
                           }`}
-                          title="수정"
-                          aria-label={`${asset.name} 수정`}
+                          title={t('edit')}
+                          aria-label={t('asset_edit_named', { name: asset.name })}
                         >
                           <Pencil size={11} />
                         </button>
@@ -1744,8 +1735,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                               ? 'bg-white'
                               : (isLight ? 'bg-slate-300' : 'bg-white/[0.15]')
                           }`}
-                          title={asset.enabled ? '추적 끄기' : '추적 켜기'}
-                          aria-label={`${asset.name} 추적 토글`}
+                          title={t(asset.enabled ? 'asset_tracking_disable' : 'asset_tracking_enable')}
+                          aria-label={t('asset_tracking_named', { name: asset.name })}
                         >
                           <span
                             className={`pointer-events-none inline-block h-3 w-3 transform rounded-full shadow-sm transition duration-200 ease-in-out ${
@@ -1759,8 +1750,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                           type="button"
                           onClick={() => handleDeleteAsset(asset.id)}
                           className="p-1.5 rounded-lg text-neutral-200 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-                          title="자산 삭제"
-                          aria-label={`${asset.name} 삭제`}
+                          title={t('asset_delete')}
+                          aria-label={t('asset_delete_named', { name: asset.name })}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1786,9 +1777,9 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
             }`}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className={`text-base font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>기본 자산 목록 복원</h3>
+            <h3 className={`text-base font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>{t('asset_reset_title')}</h3>
             <p className={`text-xs font-normal leading-relaxed ${isLight ? 'text-slate-600' : 'text-neutral-200'}`}>
-              기본 자산 목록으로 복원하시겠습니까? 현재 등록된 커스텀 결제수단 및 카드 설정이 초기 권장값으로 재설정됩니다.
+              {t('asset_reset_confirm')}
             </p>
             <div className="flex justify-end gap-2 pt-1">
               <button
@@ -1798,14 +1789,14 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                   isLight ? 'border-slate-200 text-slate-600 hover:bg-slate-50' : 'border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:bg-white/[0.07]'
                 }`}
               >
-                취소
+                {t('cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReset}
                 className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-all active:scale-95"
               >
-                복원하기
+                {t('asset_restore')}
               </button>
             </div>
           </div>

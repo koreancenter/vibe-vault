@@ -12,6 +12,7 @@ import {
   disableBiometricUnlock,
   isBiometricUnlockEnabled,
   isBiometricAvailable as checkBiometricAvailable,
+  getVaultSecurityErrorKey,
 } from '../../security/vaultSecurity';
 import {
   getAllTransactions,
@@ -28,6 +29,7 @@ import {
   getLastBackupTimestamp,
   formatLastBackupDate,
   shouldShowBackupReminder,
+  LEGACY_NO_BACKUP_DATE,
 } from '../../security/cryptoBackup';
 import {
   buildVaultSnapshot,
@@ -65,8 +67,16 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
   onDataReset,
   onStatusMessage,
 }) => {
-  const { t, language } = useI18n();
-  const isKo = language === 'ko';
+  const { t } = useI18n();
+  const errorMessage = (error: unknown) => {
+    const key = getVaultSecurityErrorKey(error);
+    if (key) return t(key);
+    if (error instanceof CryptoBackupError) {
+      if (error.code === 'EMPTY_PASSPHRASE') return t('settings_backup_passphrase_required');
+      if (error.code === 'CORRUPTED_PAYLOAD') return t('settings_decrypt_corrupt');
+    }
+    return error instanceof Error ? error.message : String(error);
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [autoLockConfigState, setAutoLockConfigState] = useState<VaultLockConfig>(() => getAutoLockConfig());
@@ -78,9 +88,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
   const [pinError, setPinError] = useState<string | null>(null);
 
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastBackupTimestamp());
-  const [lastExportedDate, setLastExportedDate] = useState<string>(() => {
+  const [lastExportedDate, setLastExportedDate] = useState<string | null>(() => {
     const stored = getLastBackupTimestamp();
-    return formatLastBackupDate(stored) || (typeof localStorage !== 'undefined' ? localStorage.getItem('vibe_last_export_date') : null) || '없음';
+    const legacy = typeof localStorage !== 'undefined' ? localStorage.getItem('vibe_last_export_date') : null;
+    return formatLastBackupDate(stored) || (legacy === LEGACY_NO_BACKUP_DATE ? null : legacy);
   });
   const [isClearingData, setIsClearingData] = useState(false);
 
@@ -146,7 +157,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
   const formattedLastBackupDate = useMemo(() => {
     const isoDate = formatLastBackupDate(lastBackupAt);
     if (isoDate) return isoDate;
-    if (lastExportedDate && lastExportedDate !== '없음') return lastExportedDate;
+    if (lastExportedDate) return lastExportedDate;
     return null;
   }, [lastBackupAt, lastExportedDate]);
 
@@ -161,11 +172,11 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
     try {
       if (pinModalMode === 'set') {
         if (pinInput.length < 4) {
-          setPinError('PIN 번호는 최소 4자리 이상이어야 합니다.');
+          setPinError(t('settings_pin_minimum'));
           return;
         }
         if (pinInput !== pinConfirmInput) {
-          setPinError('PIN 번호 확인이 일치하지 않습니다.');
+          setPinError(t('settings_pin_mismatch'));
           return;
         }
         await setVaultPin(pinInput);
@@ -173,20 +184,20 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
         setShowPinModal(false);
         setPinInput('');
         setPinConfirmInput('');
-        onStatusMessage?.({ type: 'success', text: '금고 PIN 보안 설정이 완료되었습니다.' });
+        onStatusMessage?.({ type: 'success', text: t('settings_pin_set_success') });
       } else {
         const removed = await removeVaultPin(currentPinInput);
         if (!removed) {
-          setPinError('현재 PIN 번호가 올바르지 않습니다.');
+          setPinError(t('settings_pin_wrong'));
           return;
         }
         onPinChanged(false);
         setShowPinModal(false);
         setCurrentPinInput('');
-        onStatusMessage?.({ type: 'success', text: '금고 PIN 보호가 해제되었습니다. (기기 마스터 키로 암호화 유지)' });
+        onStatusMessage?.({ type: 'success', text: t('settings_pin_removed') });
       }
     } catch (err: any) {
-      setPinError(err.message || 'PIN 처리 중 오류가 발생했습니다.');
+      setPinError(errorMessage(err) || t('settings_pin_error'));
     }
   };
 
@@ -204,9 +215,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
     if (!exportPassphrase.trim()) {
       onStatusMessage?.({
         type: 'error',
-        text: isKo
-          ? '금융 데이터 평문 유출 방지를 위해 AES-GCM 암호화 비밀번호를 입력해주세요.'
-          : 'Please enter an AES-GCM encryption passphrase to protect your financial backup.',
+        text: t('settings_backup_passphrase_required'),
       });
       return;
     }
@@ -226,9 +235,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       if (delivery === 'share') {
         const shareResult = await shareEncryptedBackupFile(vvltFilename, encryptedPayload, {
           title: 'Vibe Vault Encrypted Backup',
-          text: isKo
-            ? 'AES-GCM-256 암호화된 전체 볼트 백업 파일 (.vvlt)입니다.'
-            : 'AES-GCM-256 encrypted full vault backup file (.vvlt).',
+          text: t('settings_backup_share_text'),
         });
         if (shareResult === 'shared') {
           deliveryStatus = 'shared';
@@ -245,19 +252,19 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
 
       const savedIso = recordLastBackupTimestamp();
       setLastBackupAt(savedIso);
-      setLastExportedDate(formatLastBackupDate(savedIso) || '없음');
+      setLastExportedDate(formatLastBackupDate(savedIso));
       setIsExportModalOpen(false);
       setExportPassphrase('');
       onStatusMessage?.({
         type: 'success',
-        text: isKo
-          ? `전체 볼트 암호화 백업(.vvlt) ${deliveryStatus === 'shared' ? '공유' : '저장'} 완료 (계좌 ${summary.accountCount} · 대출 ${summary.debtCount} · 거래 ${summary.transactionCount} · 장부 ${summary.spaceCount})`
-          : `Encrypted backup (.vvlt) ${deliveryStatus === 'shared' ? 'shared' : 'saved'} (${summary.accountCount} accounts · ${summary.debtCount} debts · ${summary.transactionCount} transactions · ${summary.spaceCount} ledgers)`,
+        text: t(deliveryStatus === 'shared' ? 'settings_backup_shared' : 'settings_backup_saved', {
+          accounts: summary.accountCount, debts: summary.debtCount, transactions: summary.transactionCount, ledgers: summary.spaceCount,
+        }),
       });
     } catch (err: any) {
       onStatusMessage?.({
         type: 'error',
-        text: (isKo ? '내보내기 실패: ' : 'Export failed: ') + (err?.message || String(err)),
+        text: t('settings_backup_export_failed', { error: errorMessage(err) }),
       });
     } finally {
       setIsExportingBackup(false);
@@ -270,9 +277,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
     if (!normalized || !summary.hasAnyData) {
       onStatusMessage?.({
         type: 'error',
-        text: isKo
-          ? '파일에서 복원할 유효한 볼트 데이터(계좌, 대출, 거래, 장부, 설정)를 찾을 수 없습니다.'
-          : 'No valid vault data (accounts, debts, transactions, ledgers, or settings) found in this file.',
+        text: t('settings_restore_no_data'),
       });
       return;
     }
@@ -299,9 +304,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       } catch {
         onStatusMessage?.({
           type: 'error',
-          text: isKo
-            ? '백업 파일을 읽을 수 없습니다. 올바른 .vvlt, .vibe.enc, .enc 또는 .json 백업 파일인지 확인해주세요.'
-            : 'Unable to read backup file. Please verify it is a valid .vvlt, .vibe.enc, .enc, or .json backup.',
+          text: t('settings_restore_invalid_file'),
         });
         return;
       }
@@ -323,7 +326,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
     } catch (err: any) {
       onStatusMessage?.({
         type: 'error',
-        text: (isKo ? '백업 파일을 읽는 데 실패했습니다: ' : 'Failed to read backup file: ') + (err?.message || String(err)),
+        text: t('settings_restore_read_failed', { error: errorMessage(err) }),
       });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -340,24 +343,18 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       setDecryptPassphrase('');
       prepareRestore(decrypted);
     } catch (err: any) {
-      let errorText = isKo ? '복호화에 실패했습니다.' : 'Decryption failed.';
+      let errorText = t('settings_decrypt_failed');
       if (err instanceof CryptoBackupError) {
         if (err.code === 'INVALID_PASSPHRASE') {
-          errorText = isKo
-            ? '비밀번호가 올바르지 않거나 인증 태그 검증에 실패했습니다.'
-            : 'Incorrect passphrase or authentication tag verification failed.';
+          errorText = t('settings_decrypt_invalid_passphrase');
         } else if (err.code === 'TAMPERED_PAYLOAD') {
-          errorText = isKo
-            ? '백업 데이터가 변조되었거나 무결성 검증에 실패했습니다 (TAMPERED_PAYLOAD).'
-            : 'Backup integrity check failed — payload may have been tampered with.';
+          errorText = t('settings_decrypt_tampered');
         } else if (err.code === 'CORRUPTED_PAYLOAD') {
-          errorText = isKo
-            ? '백업 파일이 손상되었거나 형식이 유효하지 않습니다.'
-            : 'Backup file is corrupted or has an invalid format.';
+          errorText = t('settings_decrypt_corrupt');
         } else if (err.code === 'UNSUPPORTED_VERSION') {
-          errorText = isKo ? '지원되지 않는 백업 파일 버전입니다.' : 'Unsupported backup file version.';
+          errorText = t('settings_decrypt_version');
         } else {
-          errorText = err.message;
+          errorText = errorMessage(err);
         }
       } else if (err?.message) {
         errorText = err.message;
@@ -377,21 +374,18 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       setPendingRestorePayload(null);
       setPendingRestoreSummary(null);
 
-      const msg =
-        mode === 'merge'
-          ? isKo
-            ? `스마트 병합 완료 · 계좌 ${stats.assetAccounts.total}개(+${stats.assetAccounts.added}/갱신 ${stats.assetAccounts.updated}) · 대출 ${stats.debts.total}건 · 거래 +${stats.transactions.added}건(중복 ${stats.transactions.skipped}건 제외) · 장부 ${stats.spaces.total}개`
-            : `Smart merge complete · ${stats.assetAccounts.total} accounts (+${stats.assetAccounts.added}/${stats.assetAccounts.updated} updated) · ${stats.debts.total} debts · +${stats.transactions.added} transactions (${stats.transactions.skipped} skipped) · ${stats.spaces.total} ledgers`
-          : isKo
-            ? `전체 덮어쓰기 완료 · 계좌 ${stats.assetAccounts.total}개 · 대출 ${stats.debts.total}건 · 거래 ${stats.transactions.total}건 · 장부 ${stats.spaces.total}개 반영`
-            : `Full overwrite complete · ${stats.assetAccounts.total} accounts · ${stats.debts.total} debts · ${stats.transactions.total} transactions · ${stats.spaces.total} ledgers restored`;
+      const msg = t(mode === 'merge' ? 'settings_restore_merge_success' : 'settings_restore_overwrite_success', {
+        accounts: stats.assetAccounts.total, added: stats.assetAccounts.added, updated: stats.assetAccounts.updated,
+        debts: stats.debts.total, transactions: mode === 'merge' ? stats.transactions.added : stats.transactions.total,
+        skipped: stats.transactions.skipped, ledgers: stats.spaces.total,
+      });
 
       onStatusMessage?.({ type: 'success', text: msg });
       onDataChanged?.();
     } catch (err: any) {
       onStatusMessage?.({
         type: 'error',
-        text: (isKo ? '복원 처리 중 오류가 발생했습니다: ' : 'Restore failed: ') + (err?.message || String(err)),
+        text: t('settings_restore_failed', { error: errorMessage(err) }),
       });
     } finally {
       setIsRestoringBackup(false);
@@ -404,18 +398,18 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       const res = await loadSampleData();
       onStatusMessage?.({
         type: 'success',
-        text: `샘플 데이터 로드 완료 (자산 ${res.accountsCount}개, 대출 ${res.debtsCount}건, 거래 ${res.transactionsCount}건)`,
+        text: t('settings_sample_success', { accounts: res.accountsCount, debts: res.debtsCount, transactions: res.transactionsCount }),
       });
       onDataChanged?.();
     } catch (err: any) {
-      onStatusMessage?.({ type: 'error', text: '샘플 데이터 로드 실패: ' + err.message });
+      onStatusMessage?.({ type: 'error', text: t('settings_sample_failed', { error: errorMessage(err) }) });
     } finally {
       setIsClearingData(false);
     }
   };
 
   const handleResetAllData = async () => {
-    if (!window.confirm('모든 데이터(자산, 대출, 거래 내역, 보안 PIN, 설정)를 완전히 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
+    if (!window.confirm(t('settings_reset_confirm'))) {
       return;
     }
     setIsClearingData(true);
@@ -429,14 +423,14 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       localStorage.removeItem('vibe_saved_subscriptions');
       applyTheme('dark');
       setLastBackupAt(null);
-      setLastExportedDate('없음');
+      setLastExportedDate(null);
       onPinChanged(false);
       await evictAllServiceWorkerCaches().catch(() => false);
-      onStatusMessage?.({ type: 'success', text: '전체 데이터와 설정이 성공적으로 초기화되었습니다.' });
+      onStatusMessage?.({ type: 'success', text: t('settings_reset_success') });
       onDataReset?.();
       onDataChanged?.();
     } catch (err: any) {
-      onStatusMessage?.({ type: 'error', text: '데이터 초기화 실패: ' + err.message });
+      onStatusMessage?.({ type: 'error', text: t('settings_reset_failed', { error: errorMessage(err) }) });
     } finally {
       setIsClearingData(false);
     }
@@ -454,13 +448,13 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
         setShowBiometricEnrollModal(false);
         setBiometricPin('');
         if (onStatusMessage) {
-          onStatusMessage({ type: 'success', text: '생체인증 빠른 잠금 해제가 설정되었습니다.' });
+          onStatusMessage({ type: 'success', text: t('settings_biometric_enabled') });
         }
       } else {
-        setBiometricError(res.error || '생체인증 등록에 실패했습니다.');
+        setBiometricError(res.errorKey ? t(res.errorKey) : res.error || t('settings_biometric_failed'));
       }
     } catch (err: any) {
-      setBiometricError(err.message || '생체인증 등록 중 오류가 발생했습니다.');
+      setBiometricError(errorMessage(err) || t('settings_biometric_failed'));
     } finally {
       setIsEnrollingBiometric(false);
     }
@@ -470,7 +464,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
     await disableBiometricUnlock();
     setIsBiometricEnabled(false);
     if (onStatusMessage) {
-      onStatusMessage({ type: 'success', text: '생체인증 잠금 해제가 비활성화되었습니다.' });
+      onStatusMessage({ type: 'success', text: t('settings_biometric_disabled') });
     }
   };
 
@@ -480,7 +474,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       <div className="space-y-2.5 border-b border-white/[0.06] pb-3.5">
         <div className="flex items-center justify-between">
           <div className="text-xs font-semibold text-white">
-            <span>금고 보안 & 자동 잠금</span>
+            <span>{t('settings_security_title')}</span>
           </div>
           {isPinSet && (
             <button
@@ -491,7 +485,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               }}
               className="text-xs px-2.5 py-1 rounded-full font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white transition-colors cursor-pointer"
             >
-              지금 잠그기
+              {t('settings_lock_now')}
             </button>
           )}
         </div>
@@ -500,14 +494,14 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           {/* PIN 설정 상태 & 버튼 */}
           <div className="flex items-center justify-between gap-2 py-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-100 font-medium">보안 PIN</span>
+              <span className="text-xs text-neutral-100 font-medium">{t('settings_security_pin')}</span>
               {isPinSet ? (
                 <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-                  설정됨
+                  {t('settings_configured')}
                 </span>
               ) : (
                 <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-white/[0.03] text-neutral-100 border border-white/[0.08]">
-                  미설정
+                  {t('settings_not_configured')}
                 </span>
               )}
             </div>
@@ -525,7 +519,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   }}
                   className="h-10 px-3.5 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white transition-all active:scale-95 flex items-center justify-center cursor-pointer"
                 >
-                  PIN 변경
+                  {t('settings_pin_change')}
                 </button>
                 <button
                   type="button"
@@ -537,7 +531,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   }}
                   className="h-10 px-3.5 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-neutral-100 hover:text-white transition-all active:scale-95 flex items-center justify-center cursor-pointer"
                 >
-                  PIN 해제
+                  {t('settings_pin_remove')}
                 </button>
               </div>
             ) : (
@@ -552,24 +546,24 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 }}
                 className="h-10 px-4 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white transition-all active:scale-95 flex items-center justify-center cursor-pointer"
               >
-                PIN 설정
+                {t('settings_pin_set')}
               </button>
             )}
           </div>
 
           {/* 자동 잠금 드롭다운 */}
           <div className="flex items-center justify-between gap-2 py-1.5 border-t border-white/[0.06]">
-            <span className="text-xs text-neutral-100 font-medium">자동 잠금</span>
+            <span className="text-xs text-neutral-100 font-medium">{t('settings_auto_lock')}</span>
             <div className="w-28">
               <CustomDarkSelect
                 value={!autoLockConfigState.enabled ? 'disabled' : String(autoLockConfigState.timeoutMinutes)}
                 options={[
-                  { value: '0', label: '즉시' },
-                  { value: '5', label: '5분' },
-                  { value: '15', label: '15분' },
-                  { value: '30', label: '30분' },
-                  { value: '60', label: '1시간' },
-                  { value: 'disabled', label: '비활성화' },
+                  { value: '0', label: t('settings_immediately') },
+                  { value: '5', label: t('settings_minutes', { count: 5 }) },
+                  { value: '15', label: t('settings_minutes', { count: 15 }) },
+                  { value: '30', label: t('settings_minutes', { count: 30 }) },
+                  { value: '60', label: t('settings_one_hour') },
+                  { value: 'disabled', label: t('settings_disabled') },
                 ]}
                 onChange={(val) => {
                   const isDisabled = val === 'disabled';
@@ -593,23 +587,23 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           <div className="flex items-center justify-between gap-2 py-1.5 border-t border-white/[0.06]">
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-neutral-100 font-medium">생체인증 잠금 해제</span>
+                <span className="text-xs text-neutral-100 font-medium">{t('settings_biometric')}</span>
                 {isBiometricEnabled ? (
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-                    활성화됨
+                    {t('settings_enabled')}
                   </span>
                 ) : !isBiometricSupported ? (
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-white/[0.03] text-neutral-100 border border-white/[0.08]">
-                    기기 미지원
+                    {t('settings_device_unsupported')}
                   </span>
                 ) : (
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-white/[0.03] text-neutral-100 border border-white/[0.08]">
-                    {isPinSet ? '미설정' : 'PIN 필요'}
+                    {t(isPinSet ? 'settings_not_configured' : 'settings_pin_needed')}
                   </span>
                 )}
               </div>
               <span className="text-xs text-neutral-200 font-normal mt-0.5">
-                지문 / Face ID / Windows Hello 빠른 잠금 해제
+                {t('settings_biometric_desc')}
               </span>
             </div>
 
@@ -619,7 +613,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 onClick={handleDisableBiometric}
                 className="h-10 px-3.5 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white transition-all active:scale-95 flex items-center justify-center cursor-pointer"
               >
-                해제
+                {t('settings_disable')}
               </button>
             ) : (
               <button
@@ -632,7 +626,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 disabled={!isPinSet || !isBiometricSupported}
                 className="h-10 px-4 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white transition-all active:scale-95 flex items-center justify-center disabled:bg-white/[0.02] disabled:text-neutral-300 disabled:border-white/[0.06] disabled:pointer-events-none cursor-pointer"
               >
-                등록
+                {t('settings_register')}
               </button>
             )}
           </div>
@@ -643,7 +637,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       <div className="space-y-2.5 border-b border-white/[0.06] pb-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-semibold text-white">
-            <span>{isKo ? '암호화 백업 및 기기 간 이전' : 'Encrypted Backup & Transfer'}</span>
+            <span>{t('settings_backup_title')}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {showQuietBackupReminder && (
@@ -652,22 +646,20 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 className="inline-flex items-center gap-1.5 text-[11px] text-amber-300/85 font-normal"
               >
                 <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-400/80" />
-                <span>{isKo ? '백업 권장' : 'Backup suggested'}</span>
+                <span>{t('settings_backup_suggested')}</span>
               </span>
             )}
             <span className="text-xs text-neutral-300 font-normal">
-              {isKo ? '마지막 백업:' : 'Last backup:'}{' '}
+              {t('settings_backup_last')}{' '}
               <span className="font-mono text-white tabular-nums">
-                {formattedLastBackupDate || (isKo ? '백업 기록 없음' : 'None')}
+                {formattedLastBackupDate || t('settings_backup_none')}
               </span>
             </span>
           </div>
         </div>
 
         <p className="text-xs text-neutral-300 leading-relaxed font-normal">
-          {isKo
-            ? '외부 서버나 계정 연동 없이 AES-GCM 암호화 파일(.vvlt)로 저장·공유하고, 다른 기기에서 중복 없이 스마트 병합합니다.'
-            : '100% local-first AES-GCM encrypted snapshots (.vvlt). Export or share directly to your drive/devices and smart-merge without duplicates.'}
+          {t('settings_backup_desc')}
         </p>
 
         <div className="space-y-2">
@@ -678,7 +670,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
             >
               <Download size={13} className="shrink-0 text-neutral-200" />
-              <span className="truncate">{isKo ? '암호화 백업 저장' : 'Download Backup'}</span>
+              <span className="truncate">{t('settings_backup_download')}</span>
             </button>
 
             <button
@@ -687,7 +679,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
             >
               <Upload size={13} className="shrink-0 text-neutral-200" />
-              <span className="truncate">{isKo ? '백업 복원 / 병합' : 'Restore / Merge'}</span>
+              <span className="truncate">{t('settings_backup_restore')}</span>
             </button>
             <input
               ref={fileInputRef as any}
@@ -706,7 +698,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               className="w-full py-2.5 px-3 rounded-xl text-xs font-medium bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] text-neutral-100 hover:text-white flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
             >
               <Share2 size={13} className="shrink-0 text-sky-300" />
-              <span>{isKo ? '모바일/클라우드로 공유 (Share Backup)' : 'Share Backup to Mobile / Cloud'}</span>
+              <span>{t('settings_backup_share')}</span>
             </button>
           )}
         </div>
@@ -715,7 +707,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
       {/* Group 3: 데이터 유틸리티 */}
       <div className="space-y-2">
         <div className="text-xs font-semibold text-white">
-          <span>데이터 유틸리티</span>
+          <span>{t('settings_data_utilities')}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -726,7 +718,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
             disabled={isClearingData}
             className="py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center transition-all active:scale-98 disabled:opacity-50 bg-white/[0.03] hover:bg-white/[0.07] text-white border border-white/[0.08] cursor-pointer"
           >
-            <span>샘플 데이터 불러오기</span>
+            <span>{t('settings_sample_load')}</span>
           </button>
 
           <button
@@ -736,12 +728,12 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
             disabled={isClearingData}
             className="bg-white/[0.03] hover:bg-white/[0.07] text-white border border-white/[0.08] rounded-xl py-2.5 px-3 text-xs font-medium flex items-center justify-center transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
           >
-            <span>전체 데이터 초기화</span>
+            <span>{t('settings_reset_all')}</span>
           </button>
         </div>
 
         <p className="text-xs text-neutral-200 leading-snug mt-1.5 font-normal">
-          ⚠️ 전체 데이터 초기화 시 기기에 암호화되어 저장된 모든 자산, 거래 내역, PIN이 영구 삭제됩니다.
+          {t('settings_reset_warning')}
         </p>
 
         {/* Canonical Legal Notice & Disclaimer Link */}
@@ -766,23 +758,23 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h3 className="text-base font-bold tracking-tight text-white">생체인증 빠른 잠금 해제 등록</h3>
+              <h3 className="text-base font-bold tracking-tight text-white">{t('settings_biometric_register_title')}</h3>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                지문 / Face ID 등록을 위해 현재 금고 PIN 번호를 입력해주세요.
+                {t('settings_biometric_register_desc')}
               </p>
             </div>
 
             <form onSubmit={handleEnrollBiometric} className="space-y-3">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-neutral-100 block">
-                  현재 PIN 번호 입력
+                  {t('settings_pin_current')}
                 </label>
                 <input
                   type="password"
                   maxLength={12}
                   value={biometricPin}
                   onChange={(e) => setBiometricPin(e.target.value)}
-                  placeholder="PIN 번호 입력"
+                  placeholder={t('settings_pin_enter')}
                   className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                   autoFocus
                 />
@@ -800,14 +792,14 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   onClick={() => setShowBiometricEnrollModal(false)}
                   className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
                 >
-                  취소
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={biometricPin.length < 4 || isEnrollingBiometric}
                   className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm disabled:bg-white/35 disabled:text-black"
                 >
-                  {isEnrollingBiometric ? '등록 중...' : '생체인증 등록'}
+                  {t(isEnrollingBiometric ? 'settings_registering' : 'settings_biometric_register')}
                 </button>
               </div>
             </form>
@@ -827,22 +819,20 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           >
             <div>
               <h3 className="text-base font-bold tracking-tight text-white">
-                {isKo ? '전체 볼트 암호화 백업 (v3.0)' : 'Full Vault Encrypted Backup (v3.0)'}
+                {t('settings_backup_modal_title')}
               </h3>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {isKo
-                  ? '자산 계좌 · 대출/정산 · 거래 · 다중 장부 · 구독 · 테마 설정 통합 저장'
-                  : 'Includes accounts, debts, transactions, ledgers, subscriptions & theme settings'}
+                {t('settings_backup_contents')}
               </p>
             </div>
 
             {exportPreview && (
               <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
                 {[
-                  { count: exportPreview.accountCount, label: isKo ? '계좌' : 'Accounts' },
-                  { count: exportPreview.debtCount, label: isKo ? '대출/정산' : 'Debts' },
-                  { count: exportPreview.transactionCount, label: isKo ? '거래' : 'Txns' },
-                  { count: exportPreview.spaceCount, label: isKo ? '장부' : 'Ledgers' },
+                  { count: exportPreview.accountCount, label: t('settings_backup_accounts') },
+                  { count: exportPreview.debtCount, label: t('settings_backup_debts') },
+                  { count: exportPreview.transactionCount, label: t('settings_backup_transactions') },
+                  { count: exportPreview.spaceCount, label: t('settings_backup_ledgers') },
                 ].map((item) => (
                   <div key={item.label}>
                     <div className="text-xs font-semibold text-white tabular-nums">{item.count}</div>
@@ -856,12 +846,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               <div>
                 <span className="text-xs font-medium text-sky-200 flex items-center gap-1.5">
                   <Lock size={12} className="text-sky-300 shrink-0" />
-                  {isKo ? 'AES-GCM-256 암호화 강제' : 'Mandatory AES-GCM-256 Encryption'}
+                  {t('settings_backup_encryption')}
                 </span>
                 <span className="text-xs text-neutral-200 font-normal block mt-0.5">
-                  {isKo
-                    ? 'PBKDF2 60만 회 + 128-bit MAC 태그로 다른 기기 전송 시에도 안전합니다'
-                    : 'PBKDF2 600k rounds + 128-bit MAC tag for safe cross-device transfer'}
+                  {t('settings_backup_encryption_desc')}
                 </span>
               </div>
               <span className="text-xs text-sky-200 font-mono font-medium shrink-0">E2EE</span>
@@ -869,14 +857,14 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-neutral-100 block">
-                {isKo ? '암호화 비밀번호 설정 (필수)' : 'Encryption Passphrase (Required)'}
+                {t('settings_backup_passphrase')}
               </label>
               <input
                 type="password"
                 value={exportPassphrase}
                 onChange={(e) => setExportPassphrase(e.target.value)}
                 disabled={isExportingBackup}
-                placeholder={isKo ? '복호화 시 사용할 비밀번호 입력' : 'Enter passphrase for decryption'}
+                placeholder={t('settings_backup_passphrase_placeholder')}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && exportPassphrase.trim() && !isExportingBackup) {
                     void handlePerformExport(preferredExportDelivery);
@@ -894,7 +882,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   onClick={() => setIsExportModalOpen(false)}
                   className="flex-1 py-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors disabled:opacity-50"
                 >
-                  {isKo ? '취소' : 'Cancel'}
+                  {t('cancel')}
                 </button>
                 <button
                   type="button"
@@ -905,10 +893,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   {preferredExportDelivery === 'share' && supportsFileShare ? <Share2 size={13} /> : <Download size={13} />}
                   <span>
                     {isExportingBackup
-                      ? (isKo ? '암호화 중...' : 'Encrypting...')
+                      ? t('settings_backup_encrypting')
                       : preferredExportDelivery === 'share' && supportsFileShare
-                        ? (isKo ? '공유 시트 열기' : 'Share Backup')
-                        : (isKo ? '파일로 저장 (.vvlt)' : 'Save File (.vvlt)')}
+                        ? t('settings_backup_share_action')
+                        : t('settings_backup_save_file')}
                   </span>
                 </button>
               </div>
@@ -922,9 +910,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 >
                   <Share2 size={13} />
                   <span>
-                    {isKo
-                      ? '모바일/클라우드로 바로 공유 (Drive · iCloud · 메신저)'
-                      : 'Share Backup to Mobile / Cloud (Drive · iCloud)'}
+                    {t('settings_backup_share_cloud')}
                   </span>
                 </button>
               )}
@@ -937,7 +923,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   className="w-full py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] disabled:opacity-40 text-neutral-200 hover:text-white font-medium text-xs transition-all flex items-center justify-center gap-1.5"
                 >
                   <Download size={13} />
-                  <span>{isKo ? '대신 이 기기에 파일로 저장 (.vvlt)' : 'Download .vvlt File Instead'}</span>
+                  <span>{t('settings_backup_download_instead')}</span>
                 </button>
               )}
             </div>
@@ -957,29 +943,27 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           >
             <div>
               <h3 className="text-base font-bold tracking-tight text-white">
-                {isKo ? '암호화된 백업 복호화' : 'Decrypt Encrypted Backup'}
+                {t('settings_decrypt_title')}
               </h3>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {isKo ? 'AES-GCM-256 암호화 보호됨' : 'Protected with AES-GCM-256'}
+                {t('settings_decrypt_protected')}
               </p>
             </div>
 
             <p className="text-xs text-neutral-200 leading-relaxed font-normal">
-              {isKo
-                ? '이 백업 파일은 비밀번호로 안전하게 암호화되어 있습니다. 백업 생성 시 설정한 복호화 비밀번호를 입력해주세요.'
-                : 'This backup is encrypted with a passphrase. Enter the passphrase you used when creating the backup.'}
+              {t('settings_decrypt_desc')}
             </p>
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-neutral-100 block">
-                {isKo ? '복호화 비밀번호' : 'Decryption Passphrase'}
+                {t('settings_decrypt_passphrase')}
               </label>
               <input
                 type="password"
                 value={decryptPassphrase}
                 onChange={(e) => setDecryptPassphrase(e.target.value)}
                 disabled={isDecryptingBackup}
-                placeholder={isKo ? '비밀번호 입력' : 'Enter passphrase'}
+                placeholder={t('settings_decrypt_placeholder')}
                 autoFocus
                 className="w-full px-3 py-2 rounded-xl text-xs border outline-none bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                 onKeyDown={(e) => {
@@ -1000,7 +984,7 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 }}
                 className="flex-1 py-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors disabled:opacity-50"
               >
-                {isKo ? '취소' : 'Cancel'}
+                {t('cancel')}
               </button>
               <button
                 type="button"
@@ -1009,8 +993,8 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                 className="flex-1 py-2.5 rounded-xl bg-white text-black hover:bg-neutral-100 disabled:bg-white/35 disabled:text-black font-semibold text-xs transition-all active:scale-95 shadow-sm"
               >
                 {isDecryptingBackup
-                  ? (isKo ? '복호화 중...' : 'Decrypting...')
-                  : (isKo ? '복호화 및 계속' : 'Decrypt & Continue')}
+                  ? t('settings_decrypting')
+                  : t('settings_decrypt_continue')}
               </button>
             </div>
           </div>
@@ -1029,21 +1013,19 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           >
             <div>
               <h3 className="text-base font-bold tracking-tight text-white">
-                {isKo ? '백업 데이터 복원 방식' : 'Choose Restore Mode'}
+                {t('settings_restore_title')}
               </h3>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {isKo
-                  ? `스냅샷 v${pendingRestoreSummary.version} · 복원 대상 항목`
-                  : `Snapshot v${pendingRestoreSummary.version} · Contents to restore`}
+                {t('settings_restore_snapshot', { version: pendingRestoreSummary.version })}
               </p>
             </div>
 
             <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
               {[
-                { count: pendingRestoreSummary.accountCount, label: isKo ? '계좌' : 'Accounts' },
-                { count: pendingRestoreSummary.debtCount, label: isKo ? '대출/정산' : 'Debts' },
-                { count: pendingRestoreSummary.transactionCount, label: isKo ? '거래' : 'Txns' },
-                { count: pendingRestoreSummary.spaceCount, label: isKo ? '장부' : 'Ledgers' },
+                { count: pendingRestoreSummary.accountCount, label: t('settings_backup_accounts') },
+                { count: pendingRestoreSummary.debtCount, label: t('settings_backup_debts') },
+                { count: pendingRestoreSummary.transactionCount, label: t('settings_backup_transactions') },
+                { count: pendingRestoreSummary.spaceCount, label: t('settings_backup_ledgers') },
               ].map((item) => (
                 <div key={item.label}>
                   <div className="text-xs font-semibold text-white tabular-nums">{item.count}</div>
@@ -1061,12 +1043,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               >
                 <div className="flex items-center gap-1.5 font-semibold text-xs text-white">
                   <CheckCircle2 size={14} />
-                  <span>{isKo ? '스마트 중복 제외 병합 (권장)' : 'Smart Deduplicated Merge (Recommended)'}</span>
+                  <span>{t('settings_restore_merge')}</span>
                 </div>
                 <span className="text-xs text-neutral-200 font-normal">
-                  {isKo
-                    ? '계좌·대출·장부·거래를 ID와 최신 수정 시각 기준으로 중복 없이 병합합니다.'
-                    : 'Merges accounts, debts, ledgers & transactions cleanly by ID and latest timestamp.'}
+                  {t('settings_restore_merge_desc')}
                 </span>
               </button>
 
@@ -1078,12 +1058,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               >
                 <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-300">
                   <AlertTriangle size={14} />
-                  <span>{isKo ? '전체 덮어쓰기' : 'Full Overwrite'}</span>
+                  <span>{t('settings_restore_overwrite')}</span>
                 </div>
                 <span className="text-xs text-neutral-200 font-normal">
-                  {isKo
-                    ? '이 기기의 기존 볼트 데이터를 지우고 백업 스냅샷으로 완전히 교체합니다.'
-                    : 'Replaces all vault data on this device with the imported backup snapshot.'}
+                  {t('settings_restore_overwrite_desc')}
                 </span>
               </button>
             </div>
@@ -1099,8 +1077,8 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               className="w-full py-2 rounded-xl text-xs font-medium text-neutral-200 hover:text-white transition-colors disabled:opacity-50"
             >
               {isRestoringBackup
-                ? (isKo ? '복원 반영 중...' : 'Restoring...')
-                : (isKo ? '복원 취소' : 'Cancel Restore')}
+                ? t('settings_restoring')
+                : t('settings_restore_cancel')}
             </button>
           </div>
         </div>
@@ -1118,10 +1096,10 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
           >
             <div>
               <h3 className="text-base font-bold tracking-tight text-white">
-                {pinModalMode === 'set' ? '금고 보안 PIN 설정' : '금고 보안 PIN 해제'}
+                {t(pinModalMode === 'set' ? 'settings_pin_set_title' : 'settings_pin_remove_title')}
               </h3>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {pinModalMode === 'set' ? '4자리 이상의 숫자 또는 비밀번호' : '현재 사용 중인 PIN 번호 확인'}
+                {t(pinModalMode === 'set' ? 'settings_pin_set_desc' : 'settings_pin_remove_desc')}
               </p>
             </div>
 
@@ -1129,38 +1107,38 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
               {pinModalMode === 'set' ? (
                 <>
                   <div className="space-y-1">
-                    <label className="text-xs font-medium text-neutral-100 block">새 PIN 번호 입력</label>
+                    <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_new')}</label>
                     <input
                       type="password"
                       maxLength={12}
                       value={pinInput}
                       onChange={(e) => setPinInput(e.target.value)}
-                      placeholder="새 PIN 번호 입력"
+                      placeholder={t('settings_pin_new')}
                       className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                       autoFocus
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-medium text-neutral-100 block">PIN 번호 재입력 확인</label>
+                    <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_confirm')}</label>
                     <input
                       type="password"
                       maxLength={12}
                       value={pinConfirmInput}
                       onChange={(e) => setPinConfirmInput(e.target.value)}
-                      placeholder="새 PIN 번호 다시 입력"
+                      placeholder={t('settings_pin_confirm')}
                       className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                     />
                   </div>
                 </>
               ) : (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-neutral-100 block">현재 PIN 번호 입력</label>
+                  <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_current')}</label>
                   <input
                     type="password"
                     maxLength={12}
                     value={currentPinInput}
                     onChange={(e) => setCurrentPinInput(e.target.value)}
-                    placeholder="현재 PIN 번호 입력"
+                    placeholder={t('settings_pin_current')}
                     className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                     autoFocus
                   />
@@ -1180,13 +1158,13 @@ export const SettingsDataTab: React.FC<SettingsDataTabProps> = ({
                   onClick={() => setShowPinModal(false)}
                   className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
                 >
-                  취소
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm"
                 >
-                  {pinModalMode === 'set' ? 'PIN 저장' : 'PIN 해제'}
+                  {t(pinModalMode === 'set' ? 'settings_pin_save' : 'settings_pin_remove')}
                 </button>
               </div>
             </form>

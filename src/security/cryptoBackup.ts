@@ -35,6 +35,7 @@ export const TAG_BIT_LENGTH = 128; // 128-bit MAC tag
 export const BINARY_HEADER_BYTE_LENGTH = 40; // 7(magic) + 1(algo) + 4(iter) + 16(salt) + 12(iv)
 export const DEFAULT_PBKDF2_ITERATIONS = 600_000;
 export const MIN_PBKDF2_ITERATIONS = 600_000;
+export const LEGACY_NO_BACKUP_DATE = '없음';
 
 /**
  * Typed Cryptographic Backup Error

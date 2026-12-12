@@ -45,19 +45,6 @@ export interface SettingsAITabProps {
   onStatusMessage?: (msg: { type: 'success' | 'error'; text: string }) => void;
 }
 
-const CLOUD_MODEL_OPTIONS: CustomSelectOption[] = [
-  {
-    value: 'gemini-3.8-flash',
-    label: 'gemini-3.8-flash',
-    sublabel: '권장 · 초고속 재무 결정론적 파싱 (Recommended · Ultra-fast)',
-  },
-  {
-    value: 'gemini-3.5-flash-lite',
-    label: 'gemini-3.5-flash-lite',
-    sublabel: '표준 고속 파싱 (Standard fast parsing)',
-  },
-];
-
 function loadInitialDraft(initialDraft?: AIEngineDraft | null): AIEngineDraft {
   if (initialDraft) return initialDraft;
   const cfg = getAIEngineConfig();
@@ -77,8 +64,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   onDraftChange,
   onStatusMessage,
 }) => {
-  const { language } = useI18n();
-  const isKo = language === 'ko';
+  const { t } = useI18n();
+  const cloudModelOptions: CustomSelectOption[] = [
+    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash', sublabel: t('settings_ai_model_fastest') },
+    { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite', sublabel: t('settings_ai_model_fast') },
+  ];
 
   const initial = loadInitialDraft(initialDraft);
   const [engineType, setEngineType] = useState<'local' | 'byok'>(initial.engineType);
@@ -153,13 +143,13 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     setApiKey('');
     clearSecureGeminiApiKey();
     setTestResult({ status: null, message: '' });
-    onStatusMessage?.({ type: 'success', text: 'API 키가 안전하게 완전히 삭제되었습니다.' });
+    onStatusMessage?.({ type: 'success', text: t('settings_ai_key_deleted') });
   };
 
   const handleTestKey = async () => {
     const cleanKey = sanitizeApiKey(apiKey);
     if (!cleanKey) {
-      setTestResult({ status: 'invalid', message: 'API 키를 먼저 입력해 주세요' });
+      setTestResult({ status: 'invalid', message: t('settings_ai_key_required') });
       return;
     }
     setIsTestingKey(true);
@@ -169,14 +159,14 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
       if (provider === 'gemini') {
         const testRes = await testGeminiApiKeyOnline(cleanKey, modelTier);
         if (revision === keyTestRevision.current) {
-          setTestResult({ status: testRes.valid ? 'valid' : 'invalid', message: testRes.message });
+          setTestResult({ status: testRes.valid ? 'valid' : 'invalid', message: t(testRes.messageKey, testRes.messageParams) });
         }
       } else {
-        setTestResult({ status: 'invalid', message: 'Gemini API 키만 지원합니다. Gemini를 선택해주세요.' });
+        setTestResult({ status: 'invalid', message: t('settings_ai_gemini_only') });
       }
     } catch (err: unknown) {
       if (revision === keyTestRevision.current) {
-        setTestResult({ status: 'invalid', message: err instanceof Error ? err.message : 'Gemini 연결 확인 실패' });
+        setTestResult({ status: 'invalid', message: err instanceof Error ? err.message : t('settings_ai_test_failed') });
       }
     } finally {
       setIsTestingKey(false);
@@ -186,7 +176,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   const handleTestOllamaConnection = async () => {
     const ep = ollamaEndpoint.trim().replace(/\/+$/, '');
     if (!ep) {
-      setOllamaStatus({ status: 'error', message: 'Ollama 엔드포인트 URL을 입력해주세요.' });
+      setOllamaStatus({ status: 'error', message: t('settings_ollama_url_required') });
       return;
     }
 
@@ -197,7 +187,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
       if (parsed.username || parsed.password) throw new Error('CREDENTIALS_NOT_ALLOWED');
       safeOrigin = parsed.origin;
     } catch {
-      setOllamaStatus({ status: 'error', message: '올바른 http:// 또는 https:// Ollama 서버 주소를 입력해주세요.' });
+      setOllamaStatus({ status: 'error', message: t('settings_ollama_url_invalid') });
       return;
     }
 
@@ -225,15 +215,15 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
         setOllamaStatus({
           status: 'connected',
           message: models.length > 0
-            ? `Ollama 서버 연결 성공 (${models.length}개 로컬 모델 감지)`
-            : 'Ollama 서버 연결 성공 (설치된 모델 없음)',
+            ? t('settings_ollama_connected_models', { count: models.length })
+            : t('settings_ollama_connected_empty'),
         });
       } else {
-        setOllamaStatus({ status: 'error', message: `HTTP ${res.status}: Ollama 서버 응답 오류` });
+        setOllamaStatus({ status: 'error', message: t('settings_ollama_http_error', { status: res.status }) });
       }
     } catch (err: any) {
       if (err.name === 'AbortError') {
-        setOllamaStatus({ status: 'error', message: '연결 시간 초과 (6초). Ollama가 실행 중인지 확인해주세요.' });
+        setOllamaStatus({ status: 'error', message: t('settings_ollama_timeout') });
       } else {
         const isHttpsMixedLocalhost =
           typeof window !== 'undefined'
@@ -242,8 +232,8 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
         setOllamaStatus({
           status: 'error',
           message: isHttpsMixedLocalhost
-            ? 'Ollama 서버에 연결할 수 없습니다. CORS 설정 및 HTTPS 환경에서의 HTTP localhost 차단(Mixed Content) 여부를 확인해 주세요.'
-            : 'Ollama 서버에 연결할 수 없습니다. Ollama 실행 여부 및 CORS 설정을 확인해 주세요 (OLLAMA_ORIGINS="*" ollama serve).',
+            ? t('settings_ollama_mixed_error')
+            : t('settings_ollama_connection_error'),
         });
       }
     } finally {
@@ -256,6 +246,8 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     label: name,
     badge: 'LOCAL',
   }));
+  const builtInLabel = (status: BuiltInAIStatus) => t(`settings_builtin_${status.state}_label`);
+  const builtInDetail = (status: BuiltInAIStatus) => t(`settings_builtin_${status.state}_detail`);
 
   const builtInCard = (
       <div
@@ -283,12 +275,12 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-semibold text-white">
-                  {isKo ? 'Chrome 내장 AI (LanguageModel)' : 'Chrome Built-in AI (LanguageModel)'}
+                  {t('settings_builtin_title')}
                 </span>
                 {isCheckingBuiltIn && !builtInStatus ? (
                   <span className="text-[11px] text-neutral-300 inline-flex items-center gap-1">
                     <Loader2 size={10} className="animate-spin" />
-                    {isKo ? '자동 감지 중' : 'Detecting'}
+                    {t('settings_builtin_detecting')}
                   </span>
                 ) : builtInStatus ? (
                   <span
@@ -300,13 +292,13 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                           : 'bg-white/[0.05] border-white/[0.1] text-neutral-300'
                     }`}
                   >
-                    {isKo ? builtInStatus.labelKo : builtInStatus.labelEn}
+                    {builtInLabel(builtInStatus)}
                   </span>
                 ) : null}
               </div>
               {builtInStatus && (
                 <p className="text-[11px] text-neutral-200 leading-relaxed mt-1">
-                  {isKo ? builtInStatus.detailKo : builtInStatus.detailEn}
+                  {builtInDetail(builtInStatus)}
                 </p>
               )}
             </div>
@@ -320,8 +312,8 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 .finally(() => setIsCheckingBuiltIn(false));
             }}
             disabled={isCheckingBuiltIn || isPreparingBuiltIn}
-            title={isKo ? '브라우저 내장 AI 상태 다시 확인' : 'Re-check Built-in AI status'}
-            aria-label={isKo ? '브라우저 내장 AI 상태 다시 확인' : 'Re-check Built-in AI status'}
+            title={t('settings_builtin_recheck')}
+            aria-label={t('settings_builtin_recheck')}
             className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors shrink-0 cursor-pointer disabled:opacity-40"
           >
             <RefreshCw size={12} className={isCheckingBuiltIn ? 'animate-spin' : ''} />
@@ -333,7 +325,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
             {isPreparingBuiltIn ? (
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-sky-200">
-                  <span>{isKo ? '브라우저 내장 AI 준비 중...' : 'Preparing Built-in AI...'}</span>
+                  <span>{t('settings_builtin_preparing')}</span>
                   <span className="font-mono tabular-nums">{builtInProgress}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
@@ -350,7 +342,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 className="w-full h-8 rounded-xl bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/30 text-sky-100 text-xs font-semibold transition-all active:scale-[0.99] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Download size={12} />
-                <span>{isKo ? '브라우저 내장 AI 원탭 활성화' : 'Enable Built-in AI'}</span>
+                <span>{t('settings_builtin_enable')}</span>
               </button>
             )}
           </div>
@@ -361,11 +353,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
       <p className="text-xs text-neutral-300">
-        {isKo ? '선택한 분석 방식' : 'Selected analysis'} ·{' '}
+        {t('settings_ai_selected')} ·{' '}
         <span className="text-white">
           {engineType === 'byok'
-            ? (apiKey.trim() ? 'Gemini BYOK' : (isKo ? 'Gemini BYOK · 키 필요' : 'Gemini BYOK · key required'))
-            : (isKo ? '로컬 규칙' : 'Local rules')}
+            ? (apiKey.trim() ? 'Gemini BYOK' : t('settings_ai_key_needed'))
+            : t('settings_ai_local_rules')}
         </span>
       </p>
 
@@ -395,7 +387,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               : 'text-neutral-200 hover:text-white'
           }`}
         >
-          <span className="truncate">{isKo ? '로컬 규칙' : 'Local rules'}</span>
+          <span className="truncate">{t('settings_ai_local_rules')}</span>
         </button>
       </div>
 
@@ -406,7 +398,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-white">
-                Gemini 모델 선택
+                {t('settings_ai_select_model')}
               </label>
               <span className="text-xs text-neutral-200 font-normal">
                 Google AI Studio API
@@ -414,7 +406,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
             </div>
             <CustomDarkSelect
               value={modelTier || 'gemini-3.8-flash'}
-              options={CLOUD_MODEL_OPTIONS}
+              options={cloudModelOptions}
               onChange={(val) => {
                 keyTestRevision.current++;
                 setModelTier(val);
@@ -430,7 +422,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-white">
-                Gemini API 키
+                {t('settings_ai_key_label')}
               </label>
               <a
                 href="https://aistudio.google.com/app/apikey"
@@ -438,7 +430,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 rel="noopener noreferrer"
                 className="text-xs font-medium text-sky-300 hover:text-sky-200 flex items-center gap-1 transition-colors"
               >
-                <span>Google AI Studio에서 키 발급</span>
+                <span>{t('settings_ai_get_key')}</span>
                 <ExternalLink size={11} />
               </a>
             </div>
@@ -453,7 +445,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                     setApiKey(e.target.value);
                     setTestResult({ status: null, message: '' }); 
                   }}
-                  placeholder="Google AI Studio API Key"
+                  placeholder="AIza... / AQ...."
                   autoComplete="off"
                   spellCheck={false}
                   className="w-full rounded-xl pl-3 pr-8 py-2 text-xs outline-none font-mono transition-colors border bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
@@ -461,7 +453,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowKey(!showKey)}
-                  title={showKey ? "API 키 마스킹" : "API 키 보기"}
+                  title={t(showKey ? 'settings_ai_hide_key' : 'settings_ai_show_key')}
                   className="absolute right-2.5 top-2.5 text-neutral-200 hover:text-white transition-colors cursor-pointer"
                 >
                   {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -472,7 +464,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 <button
                   type="button"
                   onClick={handleClearKey}
-                  title="API 키 삭제 및 초기화"
+                  title={t('settings_ai_delete_key')}
                   className="p-2 rounded-xl text-xs font-medium border shrink-0 transition-all active:scale-95 bg-white/[0.03] hover:bg-white/[0.07] text-neutral-100 hover:text-white border-white/[0.08] cursor-pointer"
                 >
                   <Trash2 size={13} />
@@ -485,7 +477,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 disabled={isTestingKey || !apiKey.trim()}
                 className="px-3 py-2 rounded-xl text-xs font-medium border shrink-0 transition-all active:scale-95 bg-white/[0.04] hover:bg-white/[0.08] text-white border-white/[0.08] disabled:bg-white/[0.02] disabled:text-neutral-300 disabled:border-white/[0.06] cursor-pointer flex items-center gap-1.5"
               >
-                {isTestingKey ? <Loader2 size={13} className="animate-spin" /> : '키 검증'}
+                {isTestingKey ? <Loader2 size={13} className="animate-spin" /> : t('settings_ai_verify_key')}
               </button>
             </div>
           </div>
@@ -508,14 +500,14 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
 
           {/* Security Guarantee Note */}
           <p className="text-xs leading-relaxed text-neutral-200 font-normal flex items-center gap-1.5 pt-1">
-            <span>🔒 API 키는 브라우저 내부 하드웨어 레벨 AES-GCM으로 암호화되어 안전하게 보관됩니다.</span>
+            <span>{t('settings_ai_key_security')}</span>
           </p>
         </div>
       )}
 
       <details className="border-t border-white/10 pt-4">
         <summary className="text-xs font-medium text-neutral-300 hover:text-white cursor-pointer">
-          {isKo ? '고급 로컬 엔진 설정' : 'Advanced Local Engine Settings'}
+          {t('settings_advanced_local')}
         </summary>
         <div className="space-y-4 pt-4">
           {builtInCard}
@@ -524,15 +516,13 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
             <div className="space-y-3.5 pt-1 animate-in fade-in duration-150">
               {/* Dynamic Helper Text for currently selected engine */}
               <p className="text-xs text-neutral-200 font-normal leading-snug">
-                {isKo
-                  ? 'Ollama 서버 연결을 확인할 수 있습니다. 거래 분석은 로컬 파서를 사용합니다.'
-                  : 'Test your Ollama connection. Transaction analysis uses the local parser.'}
+                {t('settings_ollama_desc')}
               </p>
 
               {/* Ollama Endpoint Input & Test Connection Button */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-white">
-                  Ollama 엔드포인트 URL
+                  {t('settings_ollama_url')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -555,7 +545,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                     ) : (
                       <RefreshCw size={13} className="text-neutral-100" />
                     )}
-                    <span>연결 테스트</span>
+                    <span>{t('settings_ollama_test')}</span>
                   </button>
                 </div>
               </div>
@@ -564,7 +554,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-white">
-                    Ollama 모델 선택
+                    {t('settings_ollama_model')}
                   </label>
                   <button
                     type="button"
@@ -572,7 +562,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                     className="text-xs font-medium text-neutral-200 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Edit3 size={11} />
-                    <span>{isManualOllamaInput ? '목록에서 선택' : '직접 모델명 입력'}</span>
+                    <span>{t(isManualOllamaInput ? 'settings_ollama_select_list' : 'settings_ollama_manual')}</span>
                   </button>
                 </div>
 
@@ -591,14 +581,14 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                       type="text"
                       value={ollamaModel}
                       onChange={(e) => setOllamaModel(e.target.value)}
-                      placeholder="예: gemma2:9b, llama3.2:3b, qwen2.5:7b"
+                      placeholder={t('settings_ollama_placeholder')}
                       autoComplete="off"
                       spellCheck={false}
                       className="w-full rounded-xl px-3 py-2 text-xs font-mono outline-none transition-colors border bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                     />
                     {ollamaSelectOptions.length === 0 && (
                       <p className="text-xs text-neutral-200 font-normal">
-                        💡 "연결 테스트"를 누르면 Ollama에 설치된 모델 태그를 자동으로 불러옵니다.
+                        {t('settings_ollama_hint')}
                       </p>
                     )}
                   </div>
@@ -625,18 +615,18 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                     <div className="pt-2 border-t border-amber-500/20 text-xs leading-relaxed space-y-2 font-normal">
                       <div className="space-y-1">
                         <div className="text-neutral-100">
-                          브라우저 보안(CORS) 허용을 위해 터미널에서 다음 환경변수를 지정하여 Ollama를 실행해 주세요:
+                          {t('settings_ollama_cors')}
                         </div>
                         <div className="px-2 py-1 rounded bg-white/[0.03] border border-white/[0.08] text-white font-mono text-xs select-all">
                           OLLAMA_ORIGINS="*" ollama serve
                         </div>
                       </div>
                       <p className="text-neutral-100 leading-relaxed pt-1.5 border-t border-white/[0.06]">
-                        HTTPS 환경에서는 브라우저가 HTTP localhost 요청(Mixed Content)을 차단할 수 있습니다. 로컬 데스크톱 앱을 사용하거나 브라우저 플래그(
+                        {t('settings_ollama_mixed_before')}{' '}
                         <code className="px-1 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-white font-mono text-xs select-all">
                           chrome://flags/#allow-insecure-localhost
                         </code>
-                        )에서 안전하지 않은 localhost 허용 설정이 필요할 수 있습니다.
+                        {' '}{t('settings_ollama_mixed_after')}
                       </p>
                     </div>
                   )}
@@ -652,11 +642,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                   <div className="px-3 py-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] flex items-start gap-2">
                     <AlertTriangle size={13} className="shrink-0 text-amber-300 mt-0.5" />
                     <p className="text-xs text-neutral-100 font-normal leading-relaxed">
-                      HTTPS 환경에서는 브라우저가 HTTP localhost 요청(Mixed Content)을 차단할 수 있습니다. 로컬 데스크톱 앱을 사용하거나 브라우저 플래그(
+                      {t('settings_ollama_mixed_before')}{' '}
                       <code className="px-1 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-white font-mono text-xs select-all">
                         chrome://flags/#allow-insecure-localhost
                       </code>
-                      )에서 안전하지 않은 localhost 허용 설정이 필요할 수 있습니다.
+                      {' '}{t('settings_ollama_mixed_after')}
                     </p>
                   </div>
                 )}

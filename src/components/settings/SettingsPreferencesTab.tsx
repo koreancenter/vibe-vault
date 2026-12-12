@@ -12,7 +12,7 @@ import {
   saveUserActiveCurrencies,
   patchUserPreferences,
 } from '../../utils';
-import { useI18n, LanguageCode, DEFAULT_CURRENCY_BY_LANGUAGE, LANGUAGE_STORAGE_KEY } from '../../i18n';
+import { useI18n, LanguageCode, DEFAULT_CURRENCY_BY_LANGUAGE, LANGUAGE_STORAGE_KEY, getLocalizedCurrencyName } from '../../i18n';
 import {
   SEASON_THEMES,
   SeasonThemeId,
@@ -25,11 +25,6 @@ export interface SettingsPreferencesTabProps {
   onCurrencyChanged?: (currency: SupportedCurrency) => void;
   onDataChanged?: () => void;
 }
-
-const BUDGET_DAY_OPTIONS: CustomSelectOption[] = Array.from({ length: 31 }, (_, i) => ({
-  value: String(i + 1),
-  label: `${i + 1}일`,
-}));
 
 export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
   onCurrencyChanged,
@@ -82,26 +77,30 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
     return all.map((c) => {
       const info = KNOWN_CURRENCY_NAMES[c];
       const sym = getCurrencySymbol(c);
-      const label = info ? `${info.nameKo} (${sym})` : `${c} (${sym})`;
+      const name = info ? getLocalizedCurrencyName(c, language) : c;
+      const label = `${name || c} (${sym})`;
       return { value: c, label };
     });
-  }, [activeCurrenciesList, currencySymbol]);
+  }, [activeCurrenciesList, currencySymbol, language]);
 
-  const budgetDayOptions = BUDGET_DAY_OPTIONS;
+  const budgetDayOptions: CustomSelectOption[] = Array.from({ length: 31 }, (_, i) => ({
+    value: String(i + 1),
+    label: t('settings_day', { day: i + 1 }),
+  }));
 
   const handleAddActiveCurrency = (rawCode: string) => {
     setCurrencyError(null);
     const code = rawCode.trim().toUpperCase();
     if (!code) {
-      setCurrencyError('통화 코드를 입력해주세요 (예: IDR, USD).');
+      setCurrencyError(t('settings_currency_required'));
       return;
     }
     if (!/^[A-Z]{3}$/.test(code)) {
-      setCurrencyError('유효한 3자리 ISO 통화 코드를 입력해주세요.');
+      setCurrencyError(t('settings_currency_invalid'));
       return;
     }
     if (activeCurrenciesList.includes(code)) {
-      setCurrencyError(`이미 등록된 통화입니다: ${code}`);
+      setCurrencyError(t('settings_currency_duplicate', { code }));
       return;
     }
     const updated = [...activeCurrenciesList, code];
@@ -114,11 +113,11 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
   const handleRemoveActiveCurrency = (codeToRemove: string) => {
     const upper = codeToRemove.toUpperCase();
     if (upper === currencySymbol.toUpperCase()) {
-      setCurrencyError('현재 기본 기준 통화는 목록에서 삭제할 수 없습니다.');
+      setCurrencyError(t('settings_currency_base_remove'));
       return;
     }
     if (activeCurrenciesList.length <= 1) {
-      setCurrencyError('최소 1개 이상의 통화가 유지되어야 합니다.');
+      setCurrencyError(t('settings_currency_minimum'));
       return;
     }
     setCurrencyError(null);
@@ -164,7 +163,7 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
           className="flex items-center gap-2 py-2 text-xs text-neutral-200 hover:text-white transition-colors cursor-pointer"
         >
           <Smartphone size={14} />
-          {language === 'ko' ? '앱 설치' : 'Install App'}
+          {t('settings_install_app')}
         </button>
       )}
       <IOSInstallModal
@@ -248,18 +247,16 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
       <div className="space-y-3 pb-4 border-b border-white/[0.06]">
         <div>
           <span className="text-xs font-semibold text-white block">
-            {language === 'ko' ? '한국의 사계 컬러 테마' : 'Korean Four Seasons Palette'}
+            {t('settings_seasons_title')}
           </span>
           <span className="text-xs text-neutral-400 font-normal">
-            {language === 'ko'
-              ? '다크 에디토리얼 톤을 유지하면서 계절의 색온도와 포인트를 전환합니다.'
-              : 'Switch dark editorial surface warmth and accents inspired by Korea’s four seasons.'}
+            {t('settings_seasons_desc')}
           </span>
         </div>
 
         <div
           role="radiogroup"
-          aria-label={language === 'ko' ? '한국의 사계 컬러 테마 선택' : 'Select Korean Four Seasons theme'}
+          aria-label={t('settings_seasons_select')}
           className="grid grid-cols-2 sm:grid-cols-4 gap-2"
         >
           {SEASON_THEMES.map((season) => {
@@ -295,12 +292,10 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
                 </div>
                 <div className="space-y-0.5 min-w-0">
                   <div className="text-xs font-semibold text-white truncate">
-                    {language === 'ko'
-                      ? `${season.seasonKo} · ${season.poeticKo}`
-                      : season.labelEn}
+                    {t(`settings_season_${season.id}`)}
                   </div>
                   <div className="text-[11px] text-neutral-400 truncate">
-                    {season.subtitleKo}
+                    {t(`settings_season_${season.id}_subtitle`)}
                   </div>
                 </div>
               </button>
@@ -460,7 +455,7 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
                         <span className="text-xs text-neutral-200">({sym})</span>
                         {info && (
                           <span className="text-xs text-neutral-200 hidden sm:inline ml-0.5 font-normal">
-                            {info.nameKo}
+                            {getLocalizedCurrencyName(code, language)}
                           </span>
                         )}
                         {isBase && (
