@@ -130,6 +130,7 @@ export default defineConfig(({ command }) => ({
           // Navigate fallback strictly points to the static entry shell without retaining sensitive query params
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
+            /^\/assets\//,
             /^\/api\/.*/i,
             /^\/vibevault\/api\/.*/i,
             /\.[a-zA-Z0-9]+$/, // Don't fallback for static files with explicit extensions

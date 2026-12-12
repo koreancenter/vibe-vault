@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Lock, LogOut, Check } from 'lucide-react';
 import { getUserPreferences, saveAIEngineConfig } from '../utils';
-import { sanitizeApiKey, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../ai/geminiKeyManager';
+import { sanitizeApiKey, isValidGeminiKeyFormat, setSecureGeminiApiKey, clearSecureGeminiApiKey } from '../ai/geminiKeyManager';
 import { hasVaultPin, lockVault } from '../security/vaultSecurity';
 import { SupportedCurrency, LedgerSpace } from '../types';
 import { SmartAssetSetup } from './SmartAssetSetup';
@@ -33,7 +33,7 @@ interface SettingsModalProps {
 const SETTINGS_TABS = [
   { key: 'assets', id: 'tab-assets', i18nKey: 'tab_smart_assets', shortEn: 'Assets' },
   { key: 'spaces', id: 'tab-spaces', i18nKey: 'tab_multi_ledger', shortEn: 'Ledgers' },
-  { key: 'engine', id: 'tab-ai-engine', i18nKey: 'tab_ai_engine', shortEn: 'AI' },
+  { key: 'engine', id: 'tab-ai-engine', i18nKey: 'tab_ai_engine', shortEn: 'Analysis' },
   { key: 'preferences', id: 'tab-prefs', i18nKey: 'tab_preferences', shortEn: 'General' },
   { key: 'privacy', id: 'tab-data', i18nKey: 'tab_privacy_data', shortEn: 'Data' },
 ] as const;
@@ -83,6 +83,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const draft = aiDraftRef.current;
       if (draft) {
         const cleanKey = sanitizeApiKey(draft.apiKey);
+        if (cleanKey && draft.provider === 'gemini' && !isValidGeminiKeyFormat(cleanKey)) {
+          throw new Error('API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
+        }
         if (cleanKey && draft.provider === 'gemini') await setSecureGeminiApiKey(cleanKey);
         else clearSecureGeminiApiKey();
 
@@ -90,7 +93,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           engineType: draft.engineType,
           provider: draft.provider,
           modelTier: draft.modelTier,
-          localModel: draft.localModel,
           apiKey: cleanKey,
           localSubMode: draft.localSubMode,
           ollamaEndpoint: draft.ollamaEndpoint.trim(),

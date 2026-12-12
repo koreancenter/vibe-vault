@@ -93,6 +93,11 @@ describe('SmartAssetSetup - Automatic Currency Detection & Formatting', () => {
       }
     });
 
+    it('detects Japanese institutions used in the localized asset example', () => {
+      expect(detectCurrencyFromInstitution('三菱UFJ銀行の普通預金')).toBe('JPY');
+      expect(detectCurrencyFromInstitution('楽天カード')).toBe('JPY');
+    });
+
     it('returns null for generic or unmatched account names', () => {
       expect(detectCurrencyFromInstitution('비상금 통장')).toBeNull();
       expect(detectCurrencyFromInstitution('용돈 지갑')).toBeNull();

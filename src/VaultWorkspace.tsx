@@ -12,7 +12,7 @@ import { generateSecureId } from './identifiers';
 import {
   Settings,
   WifiOff,
-  Sparkles,
+  ChartNoAxesCombined,
   Check,
   ShieldCheck,
   Wallet,
@@ -39,18 +39,14 @@ import { useSpaces } from './hooks/useSpaces';
 import { useWorkspaceModals } from './hooks/useWorkspaceModals';
 
 // Eager Shell & Primary View Components
-import { PWAInstallBanner } from './components/PWAInstallButton';
 import { OmnibarDock } from './components/OmnibarDock';
 import { OnboardingGuideStrip } from './components/OnboardingGuideStrip';
 import { GuestExitConfirmModal } from './components/GuestExitConfirmModal';
 import { VaultOverviewSection } from './components/VaultOverviewSection';
 import {
-  ContextNudgeId,
-  getActiveContextNudge,
   getOnboardingProgress,
   loadOnboardingGuideFlags,
   saveChecklistDismissed,
-  saveDismissedNudges,
   saveHasRunQuery,
 } from './onboardingGuide';
 import {
@@ -144,6 +140,8 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
   // 1. Transactions Persistence & Filtering Lifecycle
   const {
     transactions,
+    isLoading: isLoadingTransactions,
+    error: transactionLoadError,
     selectedCategory,
     setSelectedCategory,
     ledgerFilter,
@@ -605,8 +603,8 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
     [mainMode]
   );
 
-  // 8. State-Driven Onboarding Guide & Context-Aware Nudge State
-  const [accountCount, setAccountCount] = useState<number>(0);
+  // 8. State-Driven Onboarding Guide
+  const [accountCount, setAccountCount] = useState<number | null>(null);
   const [openAddAccountSignal, setOpenAddAccountSignal] = useState<number>(0);
   const [guideFlags, setGuideFlags] = useState(() => loadOnboardingGuideFlags());
 
@@ -614,8 +612,9 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
     try {
       const accs = await getAllAssetAccounts();
       setAccountCount(accs.length);
-    } catch {
-      // Non-critical count check
+    } catch (error) {
+      console.warn('Failed to load account count for onboarding:', error);
+      setAccountCount(null);
     }
   }, []);
 
@@ -643,8 +642,8 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
 
   const onboardingSnapshot = useMemo(
     () => ({
-      accountCount,
-      transactionCount: transactions.length,
+      accountCount: accountCount ?? 0,
+      transactionCount: currentSpaceTransactions.length,
       hasRunQuery: guideFlags.hasRunQuery,
       isGuestMode: isGuestSession,
       activeTab: mainMode,
@@ -652,7 +651,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
       dismissedNudges: guideFlags.dismissedNudges,
       language,
     }),
-    [accountCount, transactions.length, guideFlags, isGuestSession, mainMode, language]
+    [accountCount, currentSpaceTransactions.length, guideFlags, isGuestSession, mainMode, language]
   );
 
   const onboardingProgress = useMemo(
@@ -660,22 +659,9 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
     [onboardingSnapshot]
   );
 
-  const activeContextNudge = useMemo(
-    () => getActiveContextNudge(onboardingSnapshot, onboardingProgress),
-    [onboardingSnapshot, onboardingProgress]
-  );
-
   const handleDismissChecklist = useCallback(() => {
     saveChecklistDismissed(true);
     setGuideFlags((prev) => ({ ...prev, checklistDismissed: true }));
-  }, []);
-
-  const handleDismissNudge = useCallback((id: ContextNudgeId) => {
-    setGuideFlags((prev) => {
-      const next = Array.from(new Set([...prev.dismissedNudges, id]));
-      saveDismissedNudges(next);
-      return { ...prev, dismissedNudges: next };
-    });
   }, []);
 
   const handleGuideAddAccount = useCallback(() => {
@@ -769,6 +755,15 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {isGuestSession && (
+                <button
+                  type="button"
+                  onClick={modals.openGuestExitModal}
+                  className="rounded-full border border-white/20 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                >
+                  {language === 'ko' ? '게스트' : 'Guest'}
+                </button>
+              )}
               <button
                 id="quick-start-guide-btn"
                 type="button"
@@ -870,21 +865,18 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             </div>
           )}
 
-          <OnboardingGuideStrip
-            progress={onboardingProgress}
-            activeNudge={activeContextNudge}
-            transactionCount={transactions.length}
-            accountCount={accountCount}
-            isGuestMode={isGuestSession}
-            onTryTransaction={handleProcessInput}
-            onAddAccount={handleGuideAddAccount}
-            onLoadSampleData={handleGuideLoadSampleData}
-            onTryInsightQuery={handleGuideTryInsightQuery}
-            onCreateLocalAccount={modals.openWelcomeModal}
-            onOpenWelcome={modals.openWelcomeModal}
-            onDismissChecklist={handleDismissChecklist}
-            onDismissNudge={handleDismissNudge}
-          />
+          {accountCount !== null && !isLoadingTransactions && !transactionLoadError && (
+            <OnboardingGuideStrip
+              progress={onboardingProgress}
+              isGuestMode={isGuestSession}
+              onTryTransaction={handleProcessInput}
+              onAddAccount={handleGuideAddAccount}
+              onLoadSampleData={handleGuideLoadSampleData}
+              onTryInsightQuery={handleGuideTryInsightQuery}
+              onOpenWelcome={modals.openWelcomeModal}
+              onDismissChecklist={handleDismissChecklist}
+            />
+          )}
 
           {/* TAB 0: VAULT (자산) */}
           {mainMode === 'vault' && (
@@ -1013,7 +1005,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Sparkles size={18} className={mainMode === 'insights' ? 'stroke-[2.5]' : ''} />
+                <ChartNoAxesCombined size={18} className={mainMode === 'insights' ? 'stroke-[2.5]' : ''} />
                 <span className="text-xs">{t('insights')}</span>
               </button>
 
@@ -1152,8 +1144,6 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             lockVault();
           }}
         />
-
-        <PWAInstallBanner theme="dark" position="bottom" />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { Type } from '@google/genai';
 
-export function getReceiptPrompt(today: string): string {
+export function getReceiptPrompt(today: string, defaultCurrency = 'KRW'): string {
   return `You are an expert OCR receipt parsing AI specialized in international and multilingual receipts (Korean, English, Japanese, European, etc.). Analyze this receipt or bill photo and extract structured transaction details.
 
 Multilingual Parsing Rules:
@@ -11,7 +11,7 @@ Multilingual Parsing Rules:
 3. "totalAmount": Final total amount paid as a positive number (no commas, currency signs, or negative numbers).
    - Look for total indicators across languages: 합계, 총액, 결제금액, 승인금액, Total, Grand Total, Amount Due, Balance Due, Montant Total, Gesamtbetrag, Total TTC, 合計, お会計, etc.
    - For decimal currencies (USD, EUR, GBP), extract decimals accurately (e.g. 42.50). For whole currencies (KRW, JPY), extract integer amounts.
-4. "currency": ISO currency code ("KRW", "USD", "EUR", "JPY", "GBP", "IDR", "CNY", "SGD", "THB", "VND", "AUD", "CAD", "CHF", "HKD", "TWD"). Default to "KRW" if Korean won or not explicitly stated.
+4. "currency": ISO currency code ("KRW", "USD", "EUR", "JPY", "GBP", "IDR", "CNY", "SGD", "THB", "VND", "AUD", "CAD", "CHF", "HKD", "TWD"). Default to "${defaultCurrency}" if not explicitly stated.
 5. "category": Strictly one of ["Food", "Living", "Transport", "Fixed", "Health", "Leisure", "Uncategorized"].
 6. "items": Array of purchased line items with "name", "price" (unit or line price as positive number), and optional "quantity" (positive integer).
 7. "confidenceScore": Extraction confidence score between 0.0 and 1.0 based on image legibility.

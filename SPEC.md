@@ -9,7 +9,8 @@
    ├── Client-Side Pre-Processor (Korean/Multilingual Currency & Dutch-pay Regex)
    └── Omnibar Controller (Voice STT / Text / Multimodal Image Drop)
           │
-          ▼ [HTTP API / Serverless Proxy]
+          ├── Browser BYOK ───────────► Gemini API
+          ▼ [Optional same-device HTTP API]
 [ Backend: Node.js / Express Proxy (server.ts) ]
    ├── /api/parse (Two-Tier Hybrid Natural Language Parser)
    ├── /api/parse-receipt (Multimodal Vision OCR Parser)
@@ -18,7 +19,7 @@
    └── /api/subscriptions/detect (Recurring Expense Pattern Analyzer)
           │
           ▼ [AI Inference Layer]
-[ Gemini API (gemini-3.8-flash / gemini-2.5-flash) ]
+[ Gemini API (gemini-3.8-flash / gemini-3.5-flash-lite) ]
    └── Structured JSON Outputs (Strict Schema Enforcement)
 ```
 
@@ -104,8 +105,8 @@ export interface ExchangeRates {
   - Direct mapping dictionary for top 500 Korean & Global merchants (스타벅스, 이마트, 배달의민족, 쿠팡, 넷플릭스, AWS, Uber).
   - Categorizes before LLM call to guarantee 0% `Uncategorized` on standard items.
 
-### 3.2 Tier 2: Cloud LLM Structured Parser (Gemini 2.5/3.8 Flash)
-- **Model**: `gemini-3.8-flash` with fallback to local rules.
+### 3.2 Tier 2: Cloud LLM Structured Parser (Gemini Flash)
+- **Model**: `gemini-3.8-flash` or `gemini-3.5-flash-lite`; explicit BYOK request failures are reported.
 - **Enforcement**: `responseMimeType: "application/json"` with strict `responseSchema`.
 - **Anonymization Engine**:
   - Strips card numbers (`\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b`), bank accounts, phone numbers, and resident registration numbers prior to transmitting to LLM.
@@ -122,7 +123,7 @@ export interface ExchangeRates {
 ---
 
 ## 5. Multimodal Receipt OCR Pipeline
-- **Endpoint**: `/api/parse-receipt`
+- **Endpoint**: Gemini `generateContent` directly from the browser for BYOK; local Express deployments also expose `/api/parse-receipt`.
 - **Input**: Base64 encoded image or `multipart/form-data` (JPEG/PNG/WEBP up to 10MB).
 - **Processing**:
   - Gemini multimodal vision prompt extracts: Merchant Name, Transaction Date, Total Amount, Tax/Tip, Payment Method, and Itemized Line Items.

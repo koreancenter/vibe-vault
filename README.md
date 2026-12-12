@@ -14,7 +14,7 @@
 
 ## ✦ Overview
 
-**Vibe Vault**는 금융 데이터를 브라우저에 우선 저장하는 로컬 퍼스트(Local-First) 프라이빗 자산 금고이자 하이엔드 회계 장부 웹 애플리케이션입니다. 클라우드 AI를 사용하면 선택한 텍스트·이미지가 로컬 Express 백엔드를 거쳐 Google Gemini로 전송될 수 있습니다. 온디바이스 정규식/WebGPU 모드에서는 해당 입력을 Gemini로 보내지 않습니다.
+**Vibe Vault**는 금융 데이터를 브라우저에 우선 저장하는 로컬 퍼스트(Local-First) 프라이빗 자산 금고이자 하이엔드 회계 장부 웹 애플리케이션입니다. 클라우드 AI를 사용하면 선택한 텍스트·이미지가 Google Gemini로 전송됩니다. 로컬 파싱 및 브라우저 내장 AI는 해당 입력을 Gemini API로 보내지 않습니다.
 
 스위스 독립 시계 공방의 정밀함과 하이엔드 프라이빗 뱅킹의 절제미(*Haute Horlogerie & Stealth Wealth*)를 디자인 모티프로 삼아 탄생했습니다. 일상적인 계좌·카드·투자 포트폴리오 관리뿐만 아니라, **동창회 여행·동호회 행사·프로젝트 모임** 등 한시적인 활동의 지출을 일상 가계부와 완벽히 격리하여 관리하고, 인쇄 가능한 **한국식 표준 결산서(Running Balance)**를 즉시 출력·정산할 수 있습니다.
 
@@ -25,7 +25,7 @@
 │                                                                             │
 │  [ PRIVATE ASSET VAULT ]     [ EVENT LEDGER SPACES ]     [ HYBRID OMNIBAR ] │
 │  - Multi-Currency Treasury   - Episodic Space Isolation  - Regex + Gemini   │
-│  - Multi-Brokerage Net Worth - Korean Running Balance    - WebGPU (WebLLM)  │
+│  - Multi-Brokerage Net Worth - Korean Running Balance    - Local Parsing    │
 │  - AES-GCM Local Encryption  - A4 Printable Settlement   - Cam Vision OCR   │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -75,9 +75,9 @@
   - 한국어 복합 수사 단위 처리: `억`, `만`, `만원`, `천`, `천원`, `k`, `m` 자동 정규화.
   - 더치페이 및 산술 연산 자동 인식: `민수랑 파스타 4만원 더치페이하고 2만원 받음` 입력 시 실지출 20,000원 + 채권 회수 자동 분리.
   - 다중 품목 동시 결제 분할: `쿠팡 화장지 2만, 영양제 3만` 입력 시 2건의 독립 거래 자동 생성.
-- **Tier 2: AI 파싱 엔진 (Gemini Flash & On-Device WebGPU)**
-  - 로컬 Express 프록시를 통한 Gemini API (`gemini-3.8-flash` / `gemini-2.5-flash`) 기반 카테고리 추론. 이 모드에서는 분석 입력이 Google로 전송됩니다.
-  - 완전 오프라인 환경을 위한 **온디바이스 WebGPU WebLLM (Gemma 2B)** 구동 지원.
+- **Tier 2: AI 파싱 엔진 (Gemini Flash & Chrome Built-in AI)**
+  - Gemini API (`gemini-3.8-flash` / `gemini-3.5-flash-lite`) 사용 시 분석 입력이 Google로 직접 전송됩니다.
+  - 지원되는 브라우저에서는 Chrome 내장 AI를 사용할 수 있습니다.
 - **영수증 카메라 OCR 전처리**:
   - 이미지 데이터는 브라우저 캔버스에서 재인코딩되어 메타데이터가 제거됩니다. 재인코딩은 이미지에 보이는 카드·계좌·개인 식별정보를 가리지 않으므로, 클라우드 OCR을 사용하기 전에 이미지를 직접 확인하고 필요한 정보를 가려야 합니다. 텍스트 파서에는 알려진 형식의 일부 식별정보를 제거하는 별도 처리가 적용됩니다.
 
@@ -129,9 +129,10 @@ Vibe Vault는 시각적 공해와 장식적 요소를 배제하고 본질적인 
   ├── Intelligent Input Processing
   │    ├── Client Deterministic Regex Normalizer (Korean Currency & Dutch-pay)
   │    ├── Client Canvas Image Re-encoder (Receipt Preprocessing)
-  │    └── WebGPU Local Inference Engine (WebLLM Gemma 2B - Optional Offline)
+  │    └── Chrome Built-in AI (when available)
   │
-  ▼ [Same-device HTTP API / REST]
+  ├── Browser BYOK ─────────────► Google Gemini API
+  ▼ [Optional same-device HTTP API / REST]
 [ Node.js + Express Local Backend: 127.0.0.1:3000 ]
   ├── /api/parse             ───► Gemini 3.8 Flash NLP Parser
   ├── /api/parse-receipt     ───► Gemini Vision Multimodal Receipt Parser
@@ -150,7 +151,7 @@ Vibe Vault는 시각적 공해와 장식적 요소를 배제하고 본질적인 
 | **Local Storage** | Browser IndexedDB (`idb` v8), LocalStorage (비식별 사용자 환경설정) |
 | **Cryptography** | Web Crypto API (`AES-GCM-256`, `PBKDF2-SHA-256`, 100k~600k Iterations) |
 | **Data Visualization** | Recharts v3, D3.js v7 |
-| **AI / Machine Learning** | Google Gemini API (`@google/genai` Flash), WebGPU WebLLM |
+| **AI / Machine Learning** | Google Gemini API, Chrome Built-in AI, deterministic parsing |
 | **Server Proxy** | Express v4, TSX (Node.js 22/20) |
 | **PWA & Offline** | Vite Plugin PWA, Workbox Service Worker, Web App Manifest |
 | **Testing** | Vitest v5 (Unit & Cryptographic Security Regression Suites) |
@@ -182,7 +183,7 @@ npm install
 cp .env.example .env
 ```
 
-클라우드 기반 Gemini AI 파싱 및 영수증 비전 OCR 기능을 활용하려면 API 키를 입력합니다 (온디바이스 정규식 모드 또는 WebGPU 온디바이스 모드 사용 시 생략 가능):
+클라우드 기반 Gemini AI 파싱 및 영수증 비전 OCR 기능을 활용하려면 API 키를 입력합니다 (로컬 파싱 시 생략 가능):
 
 ```env
 # Gemini API Key (Server-side proxy)
@@ -198,7 +199,7 @@ npm run dev
 
 브라우저에서 `http://localhost:3000`으로 접속합니다. Express API는 루프백(`127.0.0.1`)에만 바인딩되며, 원격 호스팅 API로 사용할 수 없습니다. 포트 3000이 사용 중이면 `PORT=3301 npm run dev`처럼 다른 포트를 지정할 수 있습니다. 바인딩 주소는 계속 루프백으로 제한됩니다.
 
-> **Cloudflare Pages 정적 배포 참고**: 프로덕션(`npm run build`)은 `dist/` 정적 SPA 번들만 생성하며 `server.ts` 및 `src/server/*`는 클라이언트 번들에 포함되거나 Cloudflare Pages에서 실행되지 않습니다. 프로덕션 HTTP 보안 헤더(CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`)는 `public/_headers`에서 단독 적용됩니다.
+> **Cloudflare Pages 배포 / deployment**: `npm run build` generates the `dist/` SPA; `server.ts` and `src/server/*` do not run on Pages. Deploy with Pages Git integration or Wrangler from the project root so `functions/` is deployed too. `/assets/*` invokes a Pages Function (and counts toward its request quota); missing assets return an uncached 404, while other routes retain SPA fallback. Production headers are in `public/_headers`. Gemini BYOK sends selected text or images directly from the browser to Google, not to the local Express API; image contents are not automatically masked.
 
 ### 5. Running Tests & Quality Verification
 암호화 무결성, 오프라인 정규식 파서, 텍스트 PII 처리, 캐시 격리 테스트를 실행합니다:
@@ -261,6 +262,6 @@ Designed & Engineered with absolute privacy by the Vibe Vault Core Team.
 ## ✦ Security & Billing Disclaimer
 - **Local Data Storage**: 자산 및 거래 데이터는 브라우저 IndexedDB에 저장됩니다. 이는 브라우저 저장소의 로컬 보관을 뜻하며, 클라우드 AI를 선택했을 때 분석에 사용한 입력까지 로컬에만 머문다는 뜻은 아닙니다.
 - **Cloud AI Data Flow**: Gemini 분석 요청은 브라우저에서 같은 기기의 Express API(`127.0.0.1:3000`)로 전달된 뒤 Google Gemini 서비스로 전달됩니다. 사용자가 등록한 BYOK 키도 로컬 API 요청에 포함되어 서버 메모리에서 요청 처리에 사용되며 서버에 저장되지 않습니다. `.env`의 `GEMINI_API_KEY`를 설정한 경우에는 그 서버 키가 사용될 수 있습니다. 서버는 루프백에만 바인딩되어 원격 클라이언트의 요청을 받지 않습니다.
-- **Local AI Modes**: 결정론적 로컬 파싱 및 WebGPU WebLLM 모드는 해당 입력을 Gemini로 보내지 않습니다. 이미지 재인코딩은 이미지에 보이는 정보를 마스킹하지 않습니다. Gemini로 전송하기 전에 입력 내용을 확인하십시오.
+- **Local AI Modes**: 결정론적 로컬 파싱 및 Chrome 내장 AI는 해당 입력을 Gemini API로 보내지 않습니다. Ollama 설정은 연결 테스트만 지원하며 추론에 사용되지 않습니다. 이미지 재인코딩은 이미지에 보이는 정보를 마스킹하지 않습니다. Gemini로 전송하기 전에 입력 내용을 확인하십시오.
 - **API Key Storage**: 등록된 키는 브라우저에서 vault 암호화 저장소를 사용하며, API 요청을 수행하는 동안 로컬 Express 프로세스에 전달됩니다. 외부 서버에서 키를 수집·저장하지 않는다는 점과, Google Gemini를 사용할 때 Google로 요청이 전달되는 점을 구분해 주십시오.
 - **Zero Third-Party Billing Liability**: Google AI Studio 또는 Google Cloud Platform(GCP)에서 발생하는 모든 API 사용료 및 과금 청구액은 전적으로 사용자 본인의 Google 계정에 직접 부과됩니다. Vibe Vault 및 운영 주체(한국센터글로벌네트워크 지식관리실)는 사용자의 API 호출량 및 이로 인해 발생하는 일체의 제3자 과금·비용에 대해 어떠한 대리 결제나 법적·재정적 책임을 부담하지 않습니다.

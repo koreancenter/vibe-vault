@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import ts from 'typescript';
 import { translations, interpolateTranslation } from '../src/i18n';
 import { ko } from '../src/locales/ko';
 import { en } from '../src/locales/en';
+import { ja } from '../src/locales/ja';
+import { eu } from '../src/locales/eu';
 import { getCategoryLabel, getPaymentMethodLabel } from '../src/utils';
 import {
   getOnboardingProgress,
@@ -17,7 +21,99 @@ const PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g;
 const extractPlaceholders = (text: string): string[] =>
   Array.from(new Set(Array.from(text.matchAll(PLACEHOLDER_RE), (m) => m[1]))).sort();
 
+function stripComments(source: string): string {
+  const file = ts.createSourceFile('guard.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const nodes: ts.Node[] = [];
+  const protectedRanges: Array<{ start: number; end: number }> = [];
+  const visit = (node: ts.Node) => {
+    nodes.push(node);
+    if (ts.isStringLiteralLike(node) || ts.isRegularExpressionLiteral(node) || ts.isJsxText(node)
+      || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+      protectedRanges.push({ start: node.getStart(file), end: node.end });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+
+  const ranges: ts.CommentRange[] = [];
+  for (const node of nodes) {
+    const positions = [node.pos, node.end];
+    if (ts.isJsxExpression(node)) positions.push(node.getStart(file) + 1);
+    for (const position of positions) {
+      for (const range of [
+        ...(ts.getLeadingCommentRanges(source, position) || []),
+        ...(ts.getTrailingCommentRanges(source, position) || []),
+      ]) {
+        if (!protectedRanges.some(({ start, end }) => range.pos >= start && range.pos < end)) {
+          ranges.push(range);
+        }
+      }
+    }
+  }
+  const chars = source.split('');
+  for (const range of ranges) {
+    for (let i = range.pos; i < range.end; i++) {
+      if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' ';
+    }
+  }
+  return chars.join('');
+}
+
 describe('KO + EN i18n coverage & Hangul leak guard', () => {
+  it('strips comments without hiding Hangul in TSX strings, regexes, templates, or JSX text', () => {
+    const source = [
+      '// 주석',
+      'const url = "https://example.com/한국"; // 설명',
+      'const regex = /한국\\/\\//;',
+      'const template = `/*한국*/`;',
+      'const jsx = <div>//한국{/* 여러',
+      '줄 주석 */}</div>;',
+    ].join('\n');
+    const result = stripComments(source);
+    expect(result.split('\n')).toHaveLength(6);
+    expect(result).not.toContain('주석');
+    expect(result).not.toContain('설명');
+    expect(result.match(/한국/g)).toHaveLength(4);
+  });
+
+  it('contains no raw Hangul in guarded settings and asset setup code', () => {
+    const dataSectionFiles = readdirSync(new URL('../src/components/settings/data/', import.meta.url))
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => `src/components/settings/data/${name}`);
+    const assetPanelFiles = readdirSync(new URL('../src/components/assets/', import.meta.url))
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => `src/components/assets/${name}`);
+    expect(dataSectionFiles).not.toEqual([]);
+    expect(assetPanelFiles).not.toEqual([]);
+    const paths = [
+      'src/components/settings/SettingsPreferencesTab.tsx',
+      'src/components/settings/SettingsAITab.tsx',
+      'src/components/settings/SettingsDataTab.tsx',
+      ...dataSectionFiles,
+      'src/components/SmartAssetSetup.tsx',
+      ...assetPanelFiles,
+      'src/components/SubscriptionManagerSection.tsx',
+    ];
+    const leaks: string[] = [];
+    for (const path of paths) {
+      const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+      stripComments(source).split('\n').forEach((line, index) => {
+        if (/[\uAC00-\uD7A3]/.test(line)) leaks.push(`${path}:${index + 1}`);
+      });
+    }
+    expect(leaks, `Raw Hangul found:\n${leaks.join('\n')}`).toEqual([]);
+  });
+
+  it('maintains key and placeholder parity across all four locales', () => {
+    for (const locale of [ja, eu]) {
+      expect(Object.keys(locale).sort()).toEqual(Object.keys(en).sort());
+      for (const key of Object.keys(en) as Array<keyof typeof en>) {
+        expect(locale[key].trim().length, `Empty translation for "${key}"`).toBeGreaterThan(0);
+        expect(extractPlaceholders(locale[key])).toEqual(extractPlaceholders(en[key]));
+      }
+    }
+  });
+
   it('maintains 100% key and placeholder parity between src/locales/ko.ts and src/locales/en.ts', () => {
     const koKeys = Object.keys(ko).sort();
     const enKeys = Object.keys(en).sort();

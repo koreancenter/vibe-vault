@@ -76,7 +76,7 @@ export const SEASON_THEMES: readonly SeasonThemeMeta[] = [
     subtitleKo: '수묵 · 설백',
     labelEn: 'Winter',
     poeticEn: 'Snowy Night',
-    subtitleEn: 'Sumi Ink · Snow White',
+    subtitleEn: 'Korean Ink · Snow White',
     canvasHex: '#090A0D',
     cardHex: '#111217',
     accentHex: '#FFFFFF',

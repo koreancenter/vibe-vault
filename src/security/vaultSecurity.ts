@@ -477,6 +477,7 @@ export function registerGuestWipeHandler(cb: GuestWipeCallback): void {
  * Clears all stores in IndexedDB, removes session markers, and resets UI state.
  */
 export async function wipeGuestSessionData(): Promise<void> {
+  clearSecureGeminiApiKey();
   if (guestWipeCallback) {
     try {
       await guestWipeCallback();
@@ -561,7 +562,6 @@ export async function wipeGuestSessionData(): Promise<void> {
   }
 
   // Clear sensitive keys & session markers
-  clearSecureGeminiApiKey();
   if (typeof sessionStorage !== 'undefined') {
     sessionStorage.removeItem('vibe_vault_setup_skipped');
     sessionStorage.removeItem('vibe_active_guest_session');
@@ -709,26 +709,38 @@ export function isBiometricUnlockEnabled(): boolean {
   }
 }
 
-export async function registerBiometricUnlock(pin: string): Promise<{ success: boolean; error?: string }> {
+export function getVaultSecurityErrorKey(error: unknown): import('../locales').TranslationKey | undefined {
+  if (!(error instanceof Error)) return undefined;
+  if (error.message.startsWith('VAULT_MIGRATION_UNAVAILABLE:')) return 'settings_vault_migration_unavailable';
+  if (error.message.startsWith('VAULT_MIGRATION_IN_PROGRESS:')) return 'settings_vault_migration_in_progress';
+  if (error.message.startsWith('VAULT_LOCKED:')) return 'settings_vault_locked';
+  if (error.message.startsWith('VAULT_KEY_UNAVAILABLE:')) return 'settings_vault_key_unavailable';
+  if (error.message.startsWith('VAULT_KEY_MISMATCH:')) return 'settings_vault_key_mismatch';
+  if (error.message === '이미 PIN이 설정되어 있습니다. PIN 보호를 해제한 뒤 다시 설정해주세요.') return 'settings_pin_already_set';
+  if (error.message === 'PIN 번호는 최소 4자리 이상이어야 합니다.') return 'settings_pin_minimum';
+  return undefined;
+}
+
+export async function registerBiometricUnlock(pin: string): Promise<{ success: boolean; error?: string; errorKey?: import('../locales').TranslationKey }> {
   if (!pin || pin.length < 4) {
-    return { success: false, error: 'PIN 번호는 최소 4자리 이상이어야 합니다.' };
+    return { success: false, error: 'PIN 번호는 최소 4자리 이상이어야 합니다.', errorKey: 'settings_pin_minimum' };
   }
   if (!hasVaultPin()) {
-    return { success: false, error: '생체 인증을 활성화하려면 먼저 마스터 PIN을 설정해야 합니다.' };
+    return { success: false, error: '생체 인증을 활성화하려면 먼저 마스터 PIN을 설정해야 합니다.', errorKey: 'settings_biometric_pin_required' };
   }
 
   const valid = await verifyVaultPin(pin);
   if (!valid) {
-    return { success: false, error: '입력하신 PIN 번호가 올바르지 않습니다.' };
+    return { success: false, error: '입력하신 PIN 번호가 올바르지 않습니다.', errorKey: 'settings_pin_wrong' };
   }
 
   if (typeof window === 'undefined' || !window.PublicKeyCredential || !navigator.credentials) {
-    return { success: false, error: '현재 환경에서 WebAuthn 생체 인증을 지원하지 않습니다.' };
+    return { success: false, error: '현재 환경에서 WebAuthn 생체 인증을 지원하지 않습니다.', errorKey: 'settings_biometric_unsupported' };
   }
 
   const supported = await isBiometricAvailable();
   if (!supported) {
-    return { success: false, error: '기기 생체 인증 장치(지문/Face ID/Windows Hello)를 사용할 수 없습니다.' };
+    return { success: false, error: '기기 생체 인증 장치(지문/Face ID/Windows Hello)를 사용할 수 없습니다.', errorKey: 'settings_biometric_unavailable' };
   }
 
   try {
@@ -761,7 +773,7 @@ export async function registerBiometricUnlock(pin: string): Promise<{ success: b
     })) as PublicKeyCredential | null;
 
     if (!credential) {
-      return { success: false, error: '생체 인증 등록이 취소되었습니다.' };
+      return { success: false, error: '생체 인증 등록이 취소되었습니다.', errorKey: 'settings_biometric_cancelled' };
     }
 
     const wrapKey = await getOrCreateBiometricWrapKey();
@@ -785,7 +797,9 @@ export async function registerBiometricUnlock(pin: string): Promise<{ success: b
     return { success: true };
   } catch (err: any) {
     console.warn('[WebAuthn] Enrollment failed:', err);
-    return { success: false, error: err.message || '생체 인증 등록 중 오류가 발생했습니다.' };
+    return err.message
+      ? { success: false, error: err.message }
+      : { success: false, error: '생체 인증 등록 중 오류가 발생했습니다.', errorKey: 'settings_biometric_failed' };
   }
 }
 

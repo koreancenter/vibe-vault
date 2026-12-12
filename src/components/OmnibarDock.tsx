@@ -6,7 +6,7 @@ import {
   Plus,
   X, 
   Send, 
-  Sparkles,
+  ArrowRight,
   Check,
   Loader2 
 } from 'lucide-react';
@@ -31,7 +31,7 @@ const SUGGESTION_CHIPS = [
   { label: '#장보기 35,000원', value: '이마트 장보기 35000원 현대카드', isQuery: false }
 ];
 
-type QuickEngineId = 'cloud' | 'ollama' | 'webllm';
+type QuickEngineId = 'cloud' | 'ollama';
 
 const ENGINE_OPTIONS: {
   id: QuickEngineId;
@@ -41,21 +41,15 @@ const ENGINE_OPTIONS: {
 }[] = [
   {
     id: 'cloud',
-    menuLabel: 'Cloud AI',
+    menuLabel: 'Gemini BYOK',
     badgeLabel: 'C',
     patch: { engineType: 'byok' },
   },
   {
     id: 'ollama',
-    menuLabel: 'Ollama Local',
+    menuLabel: 'Local parser',
     badgeLabel: 'O',
     patch: { engineType: 'local', localSubMode: 'ollama' },
-  },
-  {
-    id: 'webllm',
-    menuLabel: 'WebLLM',
-    badgeLabel: 'W',
-    patch: { engineType: 'local', localSubMode: 'webllm' },
   },
 ];
 
@@ -126,11 +120,7 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
   const resolvedConfig = engineConfig || localFallbackConfig;
 
   const activeEngineId: QuickEngineId =
-    resolvedConfig.engineType === 'local'
-      ? resolvedConfig.localSubMode === 'webllm'
-        ? 'webllm'
-        : 'ollama'
-      : 'cloud';
+    resolvedConfig.engineType === 'local' ? 'ollama' : 'cloud';
 
   const activeEngineOption =
     ENGINE_OPTIONS.find((opt) => opt.id === activeEngineId) || ENGINE_OPTIONS[0];
@@ -359,7 +349,7 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
                       className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-neutral-200 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
                       <Camera size={14} className="text-neutral-300 shrink-0" />
-                      <span className="whitespace-nowrap">영수증 AI 스캔</span>
+                      <span className="whitespace-nowrap">영수증 스캔</span>
                     </button>
 
                     {onToggleListen && (
@@ -402,8 +392,8 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
                   }}
                   aria-haspopup="menu"
                   aria-expanded={isEngineMenuOpen}
-                  title={`AI 엔진 전환 (${activeEngineOption.menuLabel})`}
-                  aria-label={`AI 엔진 전환 (${activeEngineOption.menuLabel})`}
+                  title={`분석 엔진 전환 (${activeEngineOption.menuLabel})`}
+                  aria-label={`분석 엔진 전환 (${activeEngineOption.menuLabel})`}
                   className="w-7 h-7 text-[11px] font-bold tracking-wider uppercase border border-white/10 rounded-md text-neutral-300 hover:text-white hover:border-white/25 cursor-pointer transition-colors flex items-center justify-center shrink-0"
                 >
                   {activeEngineOption.badgeLabel}
@@ -412,7 +402,7 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
                 {isEngineMenuOpen && (
                   <div
                     role="menu"
-                    aria-label="AI 엔진 선택"
+                    aria-label="분석 엔진 선택"
                     className="absolute bottom-full mb-2.5 left-0 min-w-[136px] rounded-xl bg-[var(--surface-panel)]/95 backdrop-blur-2xl border border-white/[0.06] text-neutral-300 shadow-2xl p-1 z-40 animate-in fade-in slide-in-from-bottom-1 duration-150"
                   >
                     {ENGINE_OPTIONS.map((option) => {
@@ -476,8 +466,8 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
               id="parse-submit-btn"
               type="submit"
               disabled={isProcessing || !input.trim() || !isOnline}
-              title={isInsightsMode ? 'AI 재정 분석 실행' : '기록'}
-              aria-label={isInsightsMode ? 'AI 재정 분석 실행' : '기록'}
+              title={isInsightsMode ? '재정 분석 실행' : '기록'}
+              aria-label={isInsightsMode ? '재정 분석 실행' : '기록'}
               className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all shrink-0 cursor-pointer ${
                 isProcessing
                   ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border border-[var(--color-accent-border)] pointer-events-none'
@@ -489,7 +479,7 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
               {isProcessing ? (
                 <Loader2 size={14} className="animate-spin text-sky-400" />
               ) : isInsightsMode ? (
-                <Sparkles size={14} />
+                <ArrowRight size={14} />
               ) : (
                 <Send size={14} className="translate-x-[0.5px]" />
               )}

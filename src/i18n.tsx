@@ -7,6 +7,11 @@ export type { TranslationKey, TranslationDictionary };
 
 export type LanguageCode = 'ko' | 'en' | 'ja' | 'eu';
 
+export function getLocalizedCurrencyName(currency: string, language: LanguageCode): string {
+  if (!/^[A-Z]{3}$/.test(currency)) return currency;
+  return new Intl.DisplayNames([language === 'eu' ? 'en-GB' : language], { type: 'currency' }).of(currency) || currency;
+}
+
 export const LANGUAGE_STORAGE_KEY = 'vibe_user_language';
 
 export const DEFAULT_CURRENCY_BY_LANGUAGE: Record<LanguageCode, SupportedCurrency> = {

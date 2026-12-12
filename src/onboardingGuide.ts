@@ -144,7 +144,8 @@ export function getOnboardingProgress(snapshot: OnboardingSnapshot): OnboardingP
   const completedCount = steps.filter((s) => s.completed).length;
   const totalCount = steps.length;
   const allCompleted = completedCount === totalCount;
-  const shouldShowChecklist = !snapshot.checklistDismissed && !allCompleted;
+  const shouldShowChecklist = !snapshot.checklistDismissed && !allCompleted
+    && snapshot.accountCount === 0 && snapshot.transactionCount === 0;
   const isTransactionFirstState = snapshot.transactionCount > 0 && snapshot.accountCount === 0;
 
   return {

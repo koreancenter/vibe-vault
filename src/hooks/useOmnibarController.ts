@@ -23,6 +23,7 @@ import { generateSecureId } from '../identifiers';
 import { RealtimePreviewData } from '../components/OmnibarDock';
 import { DEFAULT_FX_RATES } from '../fxRates';
 import { parseTransactionWithBuiltInAI } from '../ai/builtInAI';
+import { fetchAiEndpoint } from '../ai/aiRequest';
 
 async function applyPeerDebt(
   event: PeerDebtEvent,
@@ -273,6 +274,10 @@ export function useOmnibarController({
         parsedTransactions = debtOrCardResults;
       }
 
+      if (parsedTransactions.length === 0 && hasExplicitCloudKey && !isOnline) {
+        throw new Error('Gemini 연결을 사용할 수 없습니다. 네트워크 연결을 확인해주세요.');
+      }
+
       // Tier 0: Auto-connect Chrome Built-in AI (LanguageModel) when local mode, offline, or no personal BYOK key is configured
       if (parsedTransactions.length === 0 && (config.engineType === 'local' || !isOnline || !hasExplicitCloudKey)) {
         const builtInItems = await parseTransactionWithBuiltInAI(textToProcess, defaultCurrency);
@@ -284,7 +289,7 @@ export function useOmnibarController({
       // Cloud AI / Server parse (when online and not strictly local)
       if (parsedTransactions.length === 0 && isOnline && config.engineType !== 'local') {
         try {
-          const response = await fetch('/api/parse', {
+          const response = await fetchAiEndpoint('/api/parse', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -293,6 +298,10 @@ export function useOmnibarController({
             })
           });
 
+          if (!response.ok && hasExplicitCloudKey) {
+            const data = await response.json();
+            throw new Error(data.error || `Gemini API 연결 실패 (HTTP ${response.status})`);
+          }
           if (response.ok) {
             const data = await response.json();
             if (Array.isArray(data.items) && data.items.length > 0) {
@@ -305,16 +314,12 @@ export function useOmnibarController({
               parsedTransactions = data.transactions;
             }
           }
+          if (hasExplicitCloudKey && parsedTransactions.length === 0) {
+            throw new Error('Gemini 거래 분석 결과가 없습니다.');
+          }
         } catch (fetchErr) {
+          if (hasExplicitCloudKey) throw fetchErr;
           console.warn('Network parse failed, using on-device engine:', fetchErr);
-        }
-      }
-
-      // Secondary fallback to Built-in AI if BYOK cloud request failed
-      if (parsedTransactions.length === 0 && hasExplicitCloudKey) {
-        const builtInItems = await parseTransactionWithBuiltInAI(textToProcess, defaultCurrency);
-        if (builtInItems && builtInItems.length > 0) {
-          parsedTransactions = builtInItems;
         }
       }
 

@@ -11,8 +11,8 @@
  *    - Keys are stored with the vault's AES-GCM field encryption and are available
  *      to application code only after the vault has been unlocked.
  * 3. Sanitization & Zero Raw Injections:
- *    - Inputs are stripped of accidental leading/trailing whitespace, quotes, and zero-width chars.
- *    - Validation strictly checks Google AI API key patterns (typically AIzaSy...).
+ *    - Inputs are stripped of accidental leading/trailing whitespace and surrounding quotes.
+ *    - Validation treats keys as opaque credentials.
  * 4. Zero Key Logging:
  *    - Key values are strictly redacted ([REDACTED_API_KEY]) before any error logging or UI presentation.
  * 5. Direct Cloudflare Pages Compatibility:
@@ -21,6 +21,7 @@
  */
 
 import { SupportedCurrency } from '../types';
+import type { TranslationKey } from '../locales';
 import {
   decryptField,
   decryptFieldWithKey,
@@ -104,15 +105,15 @@ function deobfuscateString(cipher: string): string {
  * Sanitizes raw API key input:
  * - Removes leading and trailing whitespace
  * - Strips accidental wrapping single/double quotes or backticks
- * - Strips zero-width unicode characters (\u200B, \u200C, \u200D, \uFEFF)
  */
 export function sanitizeApiKey(raw: string | undefined | null): string {
   if (!raw || typeof raw !== 'string') return '';
-  return raw
-    .trim()
-    .replace(/^["'`]|["'`]$/g, '')
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .trim();
+  const trimmed = raw.trim();
+  const quote = trimmed[0];
+  if (trimmed.length >= 2 && (quote === '"' || quote === "'" || quote === '`') && trimmed.endsWith(quote)) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
 }
 
 /**
@@ -129,13 +130,11 @@ export function maskApiKey(key: string | undefined | null): string {
 }
 
 /**
- * Validates whether an API key adheres to standard Google Gemini / AI Studio key formats.
+ * Rejects empty, short, or malformed credentials without assuming a key prefix.
  */
 export function isValidGeminiKeyFormat(key: string | undefined | null): boolean {
   const clean = sanitizeApiKey(key);
-  if (!clean) return false;
-  // Standard Google API keys start with AIza and are 39 characters long
-  return /^AIza[0-9A-Za-z-_]{35}$/.test(clean) || (clean.startsWith('AIza') && clean.length >= 35);
+  return clean.length >= 16 && !/[\s\p{Cc}\p{Cf}]/u.test(clean);
 }
 
 /**
@@ -261,87 +260,86 @@ export function redactSensitiveKey(message: string, currentKey?: string): string
     .replace(/x-goog-api-key:\s*[^\s]+/gi, 'x-goog-api-key: [REDACTED_API_KEY]');
 }
 
+export function geminiHttpError(status: number): string {
+  if (status === 400) return '요청이 거부되었습니다 (HTTP 400). API 키와 모델 설정을 확인해주세요.';
+  if (status === 401 || status === 403) return `API 키 인증 또는 모델 접근 권한을 확인해주세요 (HTTP ${status}).`;
+  if (status === 404) return '선택한 Gemini 모델을 사용할 수 없습니다. 다른 모델을 선택해주세요 (HTTP 404).';
+  if (status === 429) return 'Gemini 할당량이 초과되었습니다. 사용량과 결제 설정을 확인하거나 나중에 다시 시도해주세요 (HTTP 429).';
+  return `Google API 연결 실패 (HTTP ${status})`;
+}
+
+export function geminiHttpErrorKey(status: number): TranslationKey {
+  return status === 400 ? 'settings_ai_http_400'
+    : status === 401 || status === 403 ? 'settings_ai_http_auth'
+    : status === 404 ? 'settings_ai_http_404'
+    : status === 429 ? 'settings_ai_http_429'
+    : 'settings_ai_http_other';
+}
+
 /**
  * Tests a Gemini API key against Google's Generative Language endpoint
  * without leaking the key to logs.
  */
-export async function testGeminiApiKeyOnline(keyToTest: string): Promise<{
+export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-3.8-flash'): Promise<{
   valid: boolean;
   message: string;
+  messageKey: TranslationKey;
+  messageParams?: Record<string, string | number>;
   statusCode?: number;
 }> {
   const clean = sanitizeApiKey(keyToTest);
   if (!clean) {
-    return { valid: false, message: 'API 키를 입력해주세요.' };
+    return { valid: false, message: 'API 키를 입력해주세요.', messageKey: 'settings_ai_key_required' };
   }
 
   // 1. First format check
   if (!isValidGeminiKeyFormat(clean)) {
     return {
       valid: false,
-      message: '올바른 Google Gemini API 키 형식이 아닙니다 (AIza...로 시작해야 합니다).'
+      message: 'API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.',
+      messageKey: 'settings_ai_key_invalid'
     };
   }
 
-  // 2. Direct ping against official Google API endpoint using header authentication (never query string)
-  // Matches CSP: connect-src 'self' https://generativelanguage.googleapis.com
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1';
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
+    return { valid: false, message: '올바른 Gemini 모델을 선택해주세요.', messageKey: 'settings_ai_model_invalid' };
+  }
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   try {
     const res = await fetch(endpoint, {
-      method: 'GET',
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': clean,
-      }
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Reply with OK.' }] }],
+        generationConfig: { maxOutputTokens: 128 },
+      }),
     });
 
     if (res.ok) {
-      return {
-        valid: true,
-        message: 'Google Gemini API 연결 성공 (유효한 키)'
-      };
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(parts) || !parts.some((part: { text?: unknown }) => typeof part.text === 'string' && part.text.trim())) {
+        return { valid: false, message: 'Gemini가 유효한 응답을 반환하지 않았습니다. 모델 설정을 확인해주세요.', messageKey: 'settings_ai_response_invalid' };
+      }
+      return { valid: true, message: 'Google Gemini 모델 응답 확인 완료', messageKey: 'settings_ai_test_success' };
     }
 
-    const status = res.status;
-    if (status === 400) {
-      return { valid: false, message: '유효하지 않은 API 키 형식입니다 (HTTP 400).', statusCode: status };
-    }
-    if (status === 403 || status === 401) {
-      return { valid: false, message: 'API 키 인증 실패: 권한이 없거나 만료된 키입니다 (HTTP ' + status + ').', statusCode: status };
-    }
-    if (status === 429) {
-      return { valid: true, message: 'API 키는 유효하나 호출 한도가 초과되었습니다 (HTTP 429).', statusCode: status };
-    }
-
-    return {
-      valid: false,
-      message: `Google API 연결 실패 (HTTP ${status})`,
-      statusCode: status
-    };
+    const messageKey = geminiHttpErrorKey(res.status);
+    return { valid: false, message: geminiHttpError(res.status), messageKey, messageParams: { status: res.status }, statusCode: res.status };
   } catch (err: unknown) {
     // Redact any possible key leakage in error
     const rawMsg = err instanceof Error ? err.message : String(err);
     const safeMsg = redactSensitiveKey(rawMsg, clean);
 
-    // If direct fetch fails due to CORS or local proxy availability, try /api/validate-key as fallback
-    try {
-      const fallbackRes = await fetch('/api/validate-key', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider: 'gemini', apiKey: clean })
-      });
-      const data = await fallbackRes.json().catch(() => ({}));
-      if (fallbackRes.ok && data.valid) {
-        return { valid: true, message: 'Google Gemini API 키 확인 완료' };
-      }
-    } catch {
-      // Ignore proxy fallback error
-    }
-
     return {
       valid: false,
-      message: `네트워크 연결 확인 필요: ${safeMsg}`
+      message: `네트워크 연결 및 브라우저 CSP/CORS 설정을 확인해주세요: ${safeMsg}`,
+      messageKey: 'settings_ai_network_error',
+      messageParams: { error: safeMsg }
     };
   }
 }
@@ -359,6 +357,9 @@ export async function directGeminiReceiptOCR(
   const cleanKey = sanitizeApiKey(apiKey);
   if (!cleanKey) {
     throw new Error('API_KEY_REQUIRED: Gemini API 키가 설정되지 않았습니다.');
+  }
+  if (!isValidGeminiKeyFormat(cleanKey)) {
+    throw new Error('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
   }
 
   const rawBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');

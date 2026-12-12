@@ -10,6 +10,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useI18n } from '../i18n';
 
 interface PWAInstallProps {
   theme?: 'light' | 'dark' | 'system';
@@ -26,6 +27,7 @@ export const IOSInstallModal: React.FC<{
   onClose: () => void;
   theme?: string;
 }> = ({ isOpen, onClose }) => {
+  const { t } = useI18n();
   if (!isOpen) return null;
 
   return (
@@ -40,16 +42,16 @@ export const IOSInstallModal: React.FC<{
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.06] shrink-0">
             <div>
-              <h2 className="text-base font-bold tracking-tight text-white">홈 화면에 추가하기</h2>
+              <h2 className="text-base font-bold tracking-tight text-white">{t('settings_ios_title')}</h2>
               <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                iOS Safari 전용 앱 설치 안내
+                {t('settings_ios_desc')}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-200 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-              aria-label="닫기"
+              aria-label={t('close')}
             >
               <X size={17} />
             </button>
@@ -63,10 +65,8 @@ export const IOSInstallModal: React.FC<{
                 1
               </div>
               <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                Safari 브라우저 하단(또는 상단)의{' '}
-                <strong className="font-semibold text-white">공유 아이콘(Share)</strong>
+                {t('settings_ios_step1')}
                 <Share2 className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
-                을 탭합니다.
               </p>
             </div>
 
@@ -76,10 +76,8 @@ export const IOSInstallModal: React.FC<{
                 2
               </div>
               <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                메뉴 목록을 아래로 스크롤하여{' '}
-                <strong className="font-semibold text-white">&apos;홈 화면에 추가&apos;</strong>
+                {t('settings_ios_step2')}
                 <PlusSquare className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
-                를 선택합니다.
               </p>
             </div>
 
@@ -89,7 +87,7 @@ export const IOSInstallModal: React.FC<{
                 3
               </div>
               <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                우측 상단 <strong className="font-semibold text-white">&apos;추가&apos;</strong>를 누르면 오프라인 캐싱과 전체 화면 독립 앱으로 실행됩니다.
+                {t('settings_ios_step3')}
               </p>
             </div>
           </div>
@@ -101,7 +99,7 @@ export const IOSInstallModal: React.FC<{
               onClick={onClose}
               className="w-full py-3 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.99] cursor-pointer"
             >
-              확인 완료
+              {t('settings_ios_done')}
             </button>
           </div>
         </div>

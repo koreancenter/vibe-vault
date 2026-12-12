@@ -261,7 +261,7 @@ export const LegalNoticeModal: React.FC<LegalNoticeModalProps> = ({
               03. 선택적 AI 모델 연동 및 외부 전송 범위
             </h3>
             <p className="leading-relaxed">
-              온디바이스 로컬 AI(Ollama 또는 WebLLM)를 선택하면 입력 데이터는 외부 서버로 일절 전송되지 않습니다. 사용자가 명시적으로 <strong className="text-white">클라우드 AI(Google Gemini)</strong>를 선택한 경우에 한해, 영수증 이미지나 자연어 입력 텍스트가 파싱 목적으로 Google Gemini API로 전송될 수 있으며 운영자 서버에는 별도 저장되지 않습니다.
+              로컬 파싱 또는 브라우저 내장 AI를 사용하면 해당 입력 데이터는 Gemini로 전송되지 않습니다. 사용자가 명시적으로 <strong className="text-white">클라우드 AI(Google Gemini)</strong>를 선택한 경우, 영수증 이미지나 자연어 입력 텍스트가 파싱 목적으로 Google Gemini API로 전송될 수 있습니다.
             </p>
           </div>
 

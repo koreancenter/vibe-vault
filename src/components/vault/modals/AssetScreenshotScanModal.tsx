@@ -5,6 +5,7 @@ import { formatCurrency, getAIEngineConfig, getAssetCategoryKo } from '../../../
 import { assertCloudScanSource } from '../../../scanValidation';
 import { generateSecureId } from '../../../identifiers';
 import { BaseModal, Badge, Button } from '../../ui';
+import { fetchAiEndpoint } from '../../../ai/aiRequest';
 
 export interface AssetScreenshotScanModalProps {
   isOpen: boolean;
@@ -54,7 +55,7 @@ export const AssetScreenshotScanModal: React.FC<AssetScreenshotScanModalProps> =
         setScanPreviewUrl(sanitized.dataUrl);
 
         const engineConfig = getAIEngineConfig();
-        const res = await fetch('/api/parse-asset-screenshot', {
+        const res = await fetchAiEndpoint('/api/parse-asset-screenshot', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

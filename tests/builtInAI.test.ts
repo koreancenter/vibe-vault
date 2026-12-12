@@ -176,7 +176,6 @@ describe('Chrome Built-in AI (LanguageModel) Auto-Detection & On-Device Integrat
 
     const routed = await extractFinancialQueryIntent('이번 달 식비 얼마 썼어?', {
       engineType: 'local',
-      localModel: 'gemma-2b',
       provider: 'gemini',
       modelTier: 'gemini-3.8-flash',
       apiKey: '',
@@ -200,7 +199,6 @@ describe('Chrome Built-in AI (LanguageModel) Auto-Detection & On-Device Integrat
 
     const routed = await extractFinancialQueryIntent('11월 식비 알려줘', {
       engineType: 'local',
-      localModel: 'gemma-2b',
       provider: 'gemini',
       modelTier: 'gemini-3.8-flash',
       apiKey: '',
