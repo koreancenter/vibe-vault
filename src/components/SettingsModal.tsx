@@ -33,7 +33,7 @@ interface SettingsModalProps {
 const SETTINGS_TABS = [
   { key: 'assets', id: 'tab-assets', i18nKey: 'tab_smart_assets', shortEn: 'Assets' },
   { key: 'spaces', id: 'tab-spaces', i18nKey: 'tab_multi_ledger', shortEn: 'Ledgers' },
-  { key: 'engine', id: 'tab-ai-engine', i18nKey: 'tab_ai_engine', shortEn: 'AI' },
+  { key: 'engine', id: 'tab-ai-engine', i18nKey: 'tab_ai_engine', shortEn: 'Analysis' },
   { key: 'preferences', id: 'tab-prefs', i18nKey: 'tab_preferences', shortEn: 'General' },
   { key: 'privacy', id: 'tab-data', i18nKey: 'tab_privacy_data', shortEn: 'Data' },
 ] as const;

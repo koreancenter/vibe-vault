@@ -11,7 +11,7 @@ import {
   Download,
   RefreshCw,
   Edit3,
-  Sparkles
+  Circle
 } from 'lucide-react';
 import { CustomDarkSelect, CustomSelectOption } from './CustomDarkSelect';
 import {
@@ -257,9 +257,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     badge: 'LOCAL',
   }));
 
-  return (
-    <div className="space-y-4 animate-in fade-in duration-150">
-      {/* 0. Chrome Built-in AI (LanguageModel) Auto-Detection Status Card */}
+  const builtInCard = (
       <div
         id="builtin-ai-status-card"
         className={`rounded-2xl border p-3.5 space-y-2.5 transition-colors ${
@@ -272,7 +270,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
       >
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2 min-w-0">
-            <Sparkles
+            <Circle
               size={14}
               className={`shrink-0 mt-0.5 ${
                 builtInStatus?.state === 'available'
@@ -313,7 +311,6 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               )}
             </div>
           </div>
-
           <button
             type="button"
             onClick={() => {
@@ -359,6 +356,18 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
           </div>
         )}
       </div>
+  );
+
+  return (
+    <div className="space-y-4 animate-in fade-in duration-150">
+      <p className="text-xs text-neutral-300">
+        {isKo ? '선택한 분석 방식' : 'Selected analysis'} ·{' '}
+        <span className="text-white">
+          {engineType === 'byok'
+            ? (apiKey.trim() ? 'Gemini BYOK' : (isKo ? 'Gemini BYOK · 키 필요' : 'Gemini BYOK · key required'))
+            : (isKo ? '로컬 규칙' : 'Local rules')}
+        </span>
+      </p>
 
       {/* 1. Master Engine Segmented Toggle */}
       <div className="p-1 rounded-xl bg-white/[0.02] border border-white/[0.08] grid grid-cols-2 gap-1 mb-4">
@@ -374,7 +383,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               : 'text-neutral-200 hover:text-white'
           }`}
         >
-          <span className="truncate">클라우드 AI</span>
+          <span className="truncate">Gemini BYOK</span>
         </button>
 
         <button
@@ -386,7 +395,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               : 'text-neutral-200 hover:text-white'
           }`}
         >
-          <span className="truncate">온디바이스 로컬 AI</span>
+          <span className="truncate">{isKo ? '로컬 규칙' : 'Local rules'}</span>
         </button>
       </div>
 
@@ -504,14 +513,20 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
         </div>
       )}
 
-      {/* 3. ON-DEVICE / LOCAL AI CONFIGURATION */}
-      {engineType === 'local' && (
+      <details className="border-t border-white/10 pt-4">
+        <summary className="text-xs font-medium text-neutral-300 hover:text-white cursor-pointer">
+          {isKo ? '고급 로컬 엔진 설정' : 'Advanced Local Engine Settings'}
+        </summary>
+        <div className="space-y-4 pt-4">
+          {builtInCard}
         <div className="space-y-4 pb-5 mb-5 border-b border-white/[0.06] animate-in fade-in duration-150">
           {/* Ollama connection settings */}
             <div className="space-y-3.5 pt-1 animate-in fade-in duration-150">
               {/* Dynamic Helper Text for currently selected engine */}
               <p className="text-xs text-neutral-200 font-normal leading-snug">
-                Ollama 서버 연결을 확인할 수 있습니다. 거래 분석은 로컬 파서를 사용합니다.
+                {isKo
+                  ? 'Ollama 서버 연결을 확인할 수 있습니다. 거래 분석은 로컬 파서를 사용합니다.'
+                  : 'Test your Ollama connection. Transaction analysis uses the local parser.'}
               </p>
 
               {/* Ollama Endpoint Input & Test Connection Button */}
@@ -647,7 +662,8 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                 )}
             </div>
         </div>
-      )}
+        </div>
+      </details>
     </div>
   );
 };

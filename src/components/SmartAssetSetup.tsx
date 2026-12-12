@@ -12,7 +12,7 @@ import {
   Plus, 
   RotateCcw, 
   Loader2, 
-  Sparkles,
+  ArrowRight,
   Mic,
   MicOff,
   Globe
@@ -420,7 +420,7 @@ export const MonthlyBudgetSection: React.FC<MonthlyBudgetSectionProps> = ({
         {Object.keys(budgets).length === 0 ? (
           <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm py-7 px-4 flex flex-col items-center justify-center text-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-white shadow-inner">
-              <Sparkles size={15} className="text-white" strokeWidth={1.5} />
+              <ArrowRight size={15} className="text-white" strokeWidth={1.5} />
             </div>
             <p className="text-xs text-neutral-200 font-normal">
               설정된 카테고리 예산이 없습니다. 우측 상단 '예산 추가'를 눌러 시작해보세요.
@@ -1342,7 +1342,7 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
                     </h3>
                     {detectedCurrency && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-white border border-white/15 flex items-center gap-1 font-medium animate-in fade-in">
-                        <Sparkles size={10} className="text-white" />
+                        <ArrowRight size={10} className="text-white" />
                         <span>{detectedCurrency} 자동 감지</span>
                       </span>
                     )}

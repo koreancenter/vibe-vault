@@ -31,13 +31,18 @@ describe('onboardingGuide state logic', () => {
     expect(getActiveContextNudge(snapshot, progress)).toBeNull();
   });
 
-  it('detects transaction-first state when user logs transactions before adding an account', () => {
+  it('hides the checklist when a transaction exists without an account', () => {
     const snapshot = makeSnapshot({ transactionCount: 2, accountCount: 0 });
     const progress = getOnboardingProgress(snapshot);
 
     expect(progress.completedCount).toBe(1);
     expect(progress.isTransactionFirstState).toBe(true);
-    expect(progress.shouldShowChecklist).toBe(true);
+    expect(progress.shouldShowChecklist).toBe(false);
+  });
+
+  it('hides the checklist when an account exists without transactions', () => {
+    const progress = getOnboardingProgress(makeSnapshot({ accountCount: 1 }));
+    expect(progress.shouldShowChecklist).toBe(false);
   });
 
   it('auto-hides checklist once all 3 steps are completed', () => {

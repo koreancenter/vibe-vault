@@ -50,11 +50,8 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
   const [newCurrencyInput, setNewCurrencyInput] = useState('');
   const [currencyError, setCurrencyError] = useState<string | null>(null);
   const [pendingCurrencyPrompt, setPendingCurrencyPrompt] = useState<SupportedCurrency | null>(null);
-  const { isInstallable, isInstalled, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSModal, setShowIOSModal] = useState(false);
-  const [isPwaDismissed, setIsPwaDismissed] = useState(() => {
-    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('vibe_pref_pwa_dismissed') === 'true';
-  });
   const [seasonTheme, setSeasonTheme] = useState<SeasonThemeId>(() => getStoredSeasonTheme());
 
   const setCurrencySymbol = (sym: string) => {
@@ -157,44 +154,18 @@ export const SettingsPreferencesTab: React.FC<SettingsPreferencesTabProps> = ({
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
-      {/* Compact Dismissible Single-Line PWA Banner */}
-      {!isPwaDismissed && !isInstalled && (
-        <div className="px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-between gap-2.5 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Smartphone size={13} className="shrink-0 text-neutral-100" />
-            <span className="text-neutral-100 truncate text-xs font-normal">
-              {t('pwa_install_banner')}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={async () => {
-                if (isInstallable) {
-                  await install();
-                } else {
-                  setShowIOSModal(true);
-                }
-              }}
-              className="px-2.5 py-1 rounded-lg bg-white text-black hover:bg-neutral-100 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
-            >
-              {t('install')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPwaDismissed(true);
-                try {
-                  sessionStorage.setItem('vibe_pref_pwa_dismissed', 'true');
-                } catch {}
-              }}
-              className="p-1 text-neutral-200 hover:text-white transition-colors cursor-pointer"
-              aria-label={t('close')}
-            >
-              <X size={12} />
-            </button>
-          </div>
-        </div>
+      {!isInstalled && (isInstallable || isIOS) && (
+        <button
+          type="button"
+          onClick={() => {
+            if (isInstallable) void install();
+            else setShowIOSModal(true);
+          }}
+          className="flex items-center gap-2 py-2 text-xs text-neutral-200 hover:text-white transition-colors cursor-pointer"
+        >
+          <Smartphone size={14} />
+          {language === 'ko' ? '앱 설치' : 'Install App'}
+        </button>
       )}
       <IOSInstallModal
         isOpen={showIOSModal}

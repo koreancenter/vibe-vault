@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { translations, interpolateTranslation } from '../src/i18n';
 import { ko } from '../src/locales/ko';
 import { en } from '../src/locales/en';
+import { ja } from '../src/locales/ja';
+import { eu } from '../src/locales/eu';
 import { getCategoryLabel, getPaymentMethodLabel } from '../src/utils';
 import {
   getOnboardingProgress,
@@ -18,6 +20,15 @@ const extractPlaceholders = (text: string): string[] =>
   Array.from(new Set(Array.from(text.matchAll(PLACEHOLDER_RE), (m) => m[1]))).sort();
 
 describe('KO + EN i18n coverage & Hangul leak guard', () => {
+  it('maintains key and placeholder parity across all four locales', () => {
+    for (const locale of [ja, eu]) {
+      expect(Object.keys(locale).sort()).toEqual(Object.keys(en).sort());
+      for (const key of Object.keys(en) as Array<keyof typeof en>) {
+        expect(extractPlaceholders(locale[key])).toEqual(extractPlaceholders(en[key]));
+      }
+    }
+  });
+
   it('maintains 100% key and placeholder parity between src/locales/ko.ts and src/locales/en.ts', () => {
     const koKeys = Object.keys(ko).sort();
     const enKeys = Object.keys(en).sort();
