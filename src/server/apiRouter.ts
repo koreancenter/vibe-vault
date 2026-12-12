@@ -36,7 +36,7 @@ import {
   SMART_ASSET_SCHEMA,
   getQueryIntentInstruction,
   QUERY_INTENT_SCHEMA,
-} from './prompts';
+} from '../ai/prompts';
 
 export function createApiRouter(): Router {
   const router = express.Router();

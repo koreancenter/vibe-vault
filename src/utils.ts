@@ -21,11 +21,10 @@ export function cn(...inputs: (string | boolean | undefined | null | { [key: str
 
 export interface AIEngineConfig {
   engineType: 'local' | 'byok';
-  localModel: 'gemma-2b' | 'llama3-8b';
   provider: 'gemini' | 'openai' | 'anthropic';
   modelTier: string;
   apiKey: string;
-  localSubMode?: 'ollama' | 'webllm';
+  localSubMode?: 'ollama';
   ollamaEndpoint?: string;
   ollamaModel?: string;
 }
@@ -52,11 +51,10 @@ export function getAIEngineConfig(): AIEngineConfig {
       const parsed = JSON.parse(stored);
       return {
         engineType: parsed.engineType || 'byok',
-        localModel: parsed.localModel || 'gemma-2b',
         provider: parsed.provider || 'gemini',
         modelTier: parsed.modelTier || 'gemini-3.8-flash',
         apiKey: secureKey,
-        localSubMode: parsed.localSubMode || 'ollama',
+        localSubMode: 'ollama',
         ollamaEndpoint: parsed.ollamaEndpoint || 'http://localhost:11434',
         ollamaModel: parsed.ollamaModel || 'gemma2:9b',
       };
@@ -65,7 +63,6 @@ export function getAIEngineConfig(): AIEngineConfig {
   
   return {
     engineType: 'byok',
-    localModel: 'gemma-2b',
     provider: 'gemini',
     modelTier: 'gemini-3.8-flash',
     apiKey: secureKey || '',

@@ -12,6 +12,7 @@ import { extractQueryIntentWithBuiltInAI } from '../ai/builtInAI';
 import { getAllTransactions, getAllAssetAccounts } from '../storage/db';
 import { convertCurrency, DEFAULT_FX_RATES, AIEngineConfig, getCurrencySymbol, getCategoryKo } from '../utils';
 import { parseISO, getDay } from 'date-fns';
+import { fetchAiEndpoint } from '../ai/aiRequest';
 
 /**
  * ============================================================================
@@ -23,7 +24,7 @@ import { parseISO, getDay } from 'date-fns';
 /**
  * Step 1: Intent & Filter Extraction
  * Automatically uses Chrome Built-in AI (`LanguageModel`) on-device when available,
- * /api/query-intent (Gemini) when BYOK cloud AI is configured and online,
+ * the Gemini API directly when BYOK cloud AI is configured and online,
  * and falls back seamlessly to local heuristic parsing.
  */
 export async function extractFinancialQueryIntent(
@@ -36,6 +37,10 @@ export async function extractFinancialQueryIntent(
     && typeof engineConfig.apiKey === 'string'
     && engineConfig.apiKey.trim().length > 0;
 
+  if (isOffline && hasExplicitCloudKey) {
+    throw new Error('Gemini 연결을 사용할 수 없습니다. 네트워크 연결을 확인해주세요.');
+  }
+
   // Tier 0: Auto-use Browser Built-in On-Device AI first when local mode, offline, or no personal cloud key is set
   if (engineConfig?.engineType === 'local' || isOffline || !hasExplicitCloudKey) {
     const builtInParams = await extractQueryIntentWithBuiltInAI(query);
@@ -47,30 +52,27 @@ export async function extractFinancialQueryIntent(
     }
   }
 
-  // Try backend endpoint /api/query-intent
   try {
-    const res = await fetch('/api/query-intent', {
+    const res = await fetchAiEndpoint('/api/query-intent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, engineConfig })
     });
 
+    if (!res.ok && hasExplicitCloudKey) {
+      const data = await res.json();
+      throw new Error(data.error || `Gemini API 연결 실패 (HTTP ${res.status})`);
+    }
     if (res.ok) {
       const data = await res.json();
       if (data.parameters) {
         return { parameters: data.parameters, source: data.source || 'gemini' };
       }
     }
-  } catch {
-    // Backend unreachable or network error, fallback below
-  }
-
-  // Secondary fallback to Built-in AI if cloud failed
-  if (hasExplicitCloudKey) {
-    const builtInParams = await extractQueryIntentWithBuiltInAI(query);
-    if (builtInParams) {
-      return { parameters: builtInParams, source: 'builtin_ai' };
-    }
+    if (hasExplicitCloudKey) throw new Error('Gemini 질문 분석 결과가 없습니다.');
+  } catch (error) {
+    if (hasExplicitCloudKey) throw error;
+    console.warn('Query intent request failed; using local parsing:', error);
   }
 
   return { parameters: parseQueryIntentLocally(query), source: 'fallback' };

@@ -31,7 +31,7 @@ const SUGGESTION_CHIPS = [
   { label: '#장보기 35,000원', value: '이마트 장보기 35000원 현대카드', isQuery: false }
 ];
 
-type QuickEngineId = 'cloud' | 'ollama' | 'webllm';
+type QuickEngineId = 'cloud' | 'ollama';
 
 const ENGINE_OPTIONS: {
   id: QuickEngineId;
@@ -47,15 +47,9 @@ const ENGINE_OPTIONS: {
   },
   {
     id: 'ollama',
-    menuLabel: 'Ollama Local',
+    menuLabel: 'Local parser',
     badgeLabel: 'O',
     patch: { engineType: 'local', localSubMode: 'ollama' },
-  },
-  {
-    id: 'webllm',
-    menuLabel: 'WebLLM',
-    badgeLabel: 'W',
-    patch: { engineType: 'local', localSubMode: 'webllm' },
   },
 ];
 
@@ -126,11 +120,7 @@ export const OmnibarDock: React.FC<OmnibarDockProps> = ({
   const resolvedConfig = engineConfig || localFallbackConfig;
 
   const activeEngineId: QuickEngineId =
-    resolvedConfig.engineType === 'local'
-      ? resolvedConfig.localSubMode === 'webllm'
-        ? 'webllm'
-        : 'ollama'
-      : 'cloud';
+    resolvedConfig.engineType === 'local' ? 'ollama' : 'cloud';
 
   const activeEngineOption =
     ENGINE_OPTIONS.find((opt) => opt.id === activeEngineId) || ENGINE_OPTIONS[0];

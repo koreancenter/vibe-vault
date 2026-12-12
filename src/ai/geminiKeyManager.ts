@@ -261,11 +261,19 @@ export function redactSensitiveKey(message: string, currentKey?: string): string
     .replace(/x-goog-api-key:\s*[^\s]+/gi, 'x-goog-api-key: [REDACTED_API_KEY]');
 }
 
+export function geminiHttpError(status: number): string {
+  if (status === 400) return '요청이 거부되었습니다 (HTTP 400). API 키와 모델 설정을 확인해주세요.';
+  if (status === 401 || status === 403) return `API 키 인증 또는 모델 접근 권한을 확인해주세요 (HTTP ${status}).`;
+  if (status === 404) return '선택한 Gemini 모델을 사용할 수 없습니다. 다른 모델을 선택해주세요 (HTTP 404).';
+  if (status === 429) return 'Gemini 할당량이 초과되었습니다. 사용량과 결제 설정을 확인하거나 나중에 다시 시도해주세요 (HTTP 429).';
+  return `Google API 연결 실패 (HTTP ${status})`;
+}
+
 /**
  * Tests a Gemini API key against Google's Generative Language endpoint
  * without leaking the key to logs.
  */
-export async function testGeminiApiKeyOnline(keyToTest: string): Promise<{
+export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-3.8-flash'): Promise<{
   valid: boolean;
   message: string;
   statusCode?: number;
@@ -283,65 +291,42 @@ export async function testGeminiApiKeyOnline(keyToTest: string): Promise<{
     };
   }
 
-  // 2. Direct ping against official Google API endpoint using header authentication (never query string)
-  // Matches CSP: connect-src 'self' https://generativelanguage.googleapis.com
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1';
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
+    return { valid: false, message: '올바른 Gemini 모델을 선택해주세요.' };
+  }
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   try {
     const res = await fetch(endpoint, {
-      method: 'GET',
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': clean,
-      }
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Reply with OK.' }] }],
+        generationConfig: { maxOutputTokens: 128 },
+      }),
     });
 
     if (res.ok) {
-      return {
-        valid: true,
-        message: 'Google Gemini API 연결 성공 (유효한 키)'
-      };
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(parts) || !parts.some((part: { text?: unknown }) => typeof part.text === 'string' && part.text.trim())) {
+        return { valid: false, message: 'Gemini가 유효한 응답을 반환하지 않았습니다. 모델 설정을 확인해주세요.' };
+      }
+      return { valid: true, message: 'Google Gemini 모델 응답 확인 완료' };
     }
 
-    const status = res.status;
-    if (status === 400) {
-      return { valid: false, message: '유효하지 않은 API 키 형식입니다 (HTTP 400).', statusCode: status };
-    }
-    if (status === 403 || status === 401) {
-      return { valid: false, message: 'API 키 인증 실패: 권한이 없거나 만료된 키입니다 (HTTP ' + status + ').', statusCode: status };
-    }
-    if (status === 429) {
-      return { valid: true, message: 'API 키는 유효하나 호출 한도가 초과되었습니다 (HTTP 429).', statusCode: status };
-    }
-
-    return {
-      valid: false,
-      message: `Google API 연결 실패 (HTTP ${status})`,
-      statusCode: status
-    };
+    return { valid: false, message: geminiHttpError(res.status), statusCode: res.status };
   } catch (err: unknown) {
     // Redact any possible key leakage in error
     const rawMsg = err instanceof Error ? err.message : String(err);
     const safeMsg = redactSensitiveKey(rawMsg, clean);
 
-    // If direct fetch fails due to CORS or local proxy availability, try /api/validate-key as fallback
-    try {
-      const fallbackRes = await fetch('/api/validate-key', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider: 'gemini', apiKey: clean })
-      });
-      const data = await fallbackRes.json().catch(() => ({}));
-      if (fallbackRes.ok && data.valid) {
-        return { valid: true, message: 'Google Gemini API 키 확인 완료' };
-      }
-    } catch {
-      // Ignore proxy fallback error
-    }
-
     return {
       valid: false,
-      message: `네트워크 연결 확인 필요: ${safeMsg}`
+      message: `네트워크 연결 및 브라우저 CSP/CORS 설정을 확인해주세요: ${safeMsg}`
     };
   }
 }

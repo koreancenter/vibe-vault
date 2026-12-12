@@ -14,7 +14,7 @@ import {
 } from '../src/security/serverSecurity';
 
 describe('local server security guards', () => {
-  it('allows local Ollama and WebLLM endpoints in Content-Security-Policy connect-src', () => {
+  it('allows local Ollama and Gemini endpoints in Content-Security-Policy connect-src', () => {
     expect(CONTENT_SECURITY_POLICY).toContain('http://localhost:*');
     expect(CONTENT_SECURITY_POLICY).toContain('http://127.0.0.1:*');
     expect(CONTENT_SECURITY_POLICY).toContain('ws://localhost:*');
@@ -34,10 +34,11 @@ describe('local server security guards', () => {
     expect(cspLine).toBeDefined();
     expect(cspLine).toContain("frame-ancestors 'none'");
     expect(cspLine).toContain('https://generativelanguage.googleapis.com');
-    expect(cspLine).toContain('https://huggingface.co');
-    expect(cspLine).toContain('https://*.huggingface.co');
+    expect(cspLine).not.toContain('huggingface.co');
     expect(cspLine).toContain('http://localhost:*');
     expect(cspLine).toContain('http://127.0.0.1:*');
+    expect(cspLine).not.toContain("'wasm-unsafe-eval'");
+    expect(cspLine).not.toContain("'unsafe-eval'");
 
     // No leftover Firebase, Google Drive OAuth, or dev-only WebSocket origins
     expect(cspLine).not.toMatch(/firebase|firebaseio|accounts\.google\.com|apis\.google\.com|drive\.googleapis\.com|oauth2/i);

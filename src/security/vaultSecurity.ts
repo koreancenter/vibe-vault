@@ -477,6 +477,7 @@ export function registerGuestWipeHandler(cb: GuestWipeCallback): void {
  * Clears all stores in IndexedDB, removes session markers, and resets UI state.
  */
 export async function wipeGuestSessionData(): Promise<void> {
+  clearSecureGeminiApiKey();
   if (guestWipeCallback) {
     try {
       await guestWipeCallback();
@@ -561,7 +562,6 @@ export async function wipeGuestSessionData(): Promise<void> {
   }
 
   // Clear sensitive keys & session markers
-  clearSecureGeminiApiKey();
   if (typeof sessionStorage !== 'undefined') {
     sessionStorage.removeItem('vibe_vault_setup_skipped');
     sessionStorage.removeItem('vibe_active_guest_session');

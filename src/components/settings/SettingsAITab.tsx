@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Eye, 
   EyeOff, 
@@ -8,24 +8,12 @@ import {
   CheckCircle2, 
   XCircle, 
   AlertTriangle, 
-  Download, 
-  X,
-  Server,
-  Cpu,
+  Download,
   RefreshCw,
   Edit3,
   Sparkles
 } from 'lucide-react';
 import { CustomDarkSelect, CustomSelectOption } from './CustomDarkSelect';
-import {
-  checkWebGPUSupport,
-  isWebLLMModelCached,
-  isLocalLLMReady,
-  downloadAndInitWebLLM,
-  cancelWebLLMDownload,
-  purgeWebLLMCache,
-  ModelDownloadProgress,
-} from '../../ai/webllmManager';
 import {
   sanitizeApiKey,
   getSecureGeminiApiKey,
@@ -45,9 +33,8 @@ export interface AIEngineDraft {
   engineType: 'local' | 'byok';
   provider: 'gemini' | 'openai' | 'anthropic';
   modelTier: string;
-  localModel: 'gemma-2b' | 'llama3-8b';
   apiKey: string;
-  localSubMode: 'ollama' | 'webllm';
+  localSubMode: 'ollama';
   ollamaEndpoint: string;
   ollamaModel: string;
 }
@@ -65,15 +52,10 @@ const CLOUD_MODEL_OPTIONS: CustomSelectOption[] = [
     sublabel: '권장 · 초고속 재무 결정론적 파싱 (Recommended · Ultra-fast)',
   },
   {
-    value: 'gemini-2.5-flash',
-    label: 'gemini-2.5-flash',
+    value: 'gemini-3.5-flash-lite',
+    label: 'gemini-3.5-flash-lite',
     sublabel: '표준 고속 파싱 (Standard fast parsing)',
   },
-];
-
-const LOCAL_MODEL_OPTIONS: CustomSelectOption[] = [
-  { value: 'gemma-2b', label: 'Gemma 2B', sublabel: '초고속 경량 - 1.3GB' },
-  { value: 'llama3-8b', label: 'Llama 3 8B', sublabel: '심층 처리 - 4.5GB' },
 ];
 
 function loadInitialDraft(initialDraft?: AIEngineDraft | null): AIEngineDraft {
@@ -83,7 +65,6 @@ function loadInitialDraft(initialDraft?: AIEngineDraft | null): AIEngineDraft {
     engineType: cfg.engineType || 'byok',
     provider: cfg.provider || 'gemini',
     modelTier: cfg.modelTier || 'gemini-3.8-flash',
-    localModel: cfg.localModel || 'gemma-2b',
     apiKey: cfg.apiKey || getSecureGeminiApiKey() || '',
     localSubMode: cfg.localSubMode || 'ollama',
     ollamaEndpoint: cfg.ollamaEndpoint || 'http://localhost:11434',
@@ -103,16 +84,16 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   const [engineType, setEngineType] = useState<'local' | 'byok'>(initial.engineType);
   const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic'>(initial.provider);
   const [modelTier, setModelTier] = useState<string>(initial.modelTier);
-  const [localModel, setLocalModel] = useState<'gemma-2b' | 'llama3-8b'>(initial.localModel);
   const [apiKey, setApiKey] = useState<string>(initial.apiKey);
   const [showKey, setShowKey] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
+  const keyTestRevision = useRef(0);
   const [testResult, setTestResult] = useState<{ status: 'valid' | 'invalid' | null; message: string }>({
     status: null,
     message: '',
   });
 
-  const [localSubMode, setLocalSubMode] = useState<'ollama' | 'webllm'>(initial.localSubMode);
+  const localSubMode = 'ollama';
   const [ollamaEndpoint, setOllamaEndpoint] = useState<string>(initial.ollamaEndpoint);
   const [ollamaModel, setOllamaModel] = useState<string>(initial.ollamaModel);
   const [ollamaModelsList, setOllamaModelsList] = useState<string[]>([]);
@@ -122,12 +103,6 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     message: '',
   });
   const [isManualOllamaInput, setIsManualOllamaInput] = useState(false);
-
-  const [webGpuStatus, setWebGpuStatus] = useState<{ supported: boolean; reason?: string } | null>(null);
-  const [isModelDownloaded, setIsModelDownloaded] = useState<boolean>(() => isWebLLMModelCached() || isLocalLLMReady());
-  const [isDownloadingModel, setIsDownloadingModel] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState<ModelDownloadProgress | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const [builtInStatus, setBuiltInStatus] = useState<BuiltInAIStatus | null>(() => getCachedBuiltInAIStatus());
   const [isCheckingBuiltIn, setIsCheckingBuiltIn] = useState(false);
@@ -139,19 +114,15 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
       engineType,
       provider,
       modelTier,
-      localModel,
       apiKey,
       localSubMode,
       ollamaEndpoint,
       ollamaModel,
     });
-  }, [engineType, provider, modelTier, localModel, apiKey, localSubMode, ollamaEndpoint, ollamaModel, onDraftChange]);
+  }, [engineType, provider, modelTier, apiKey, localSubMode, ollamaEndpoint, ollamaModel, onDraftChange]);
 
   useEffect(() => {
     let cancelled = false;
-    checkWebGPUSupport().then((res) => {
-      if (!cancelled) setWebGpuStatus(res);
-    });
     setIsCheckingBuiltIn(true);
     detectBuiltInAI(true)
       .then((res) => {
@@ -178,6 +149,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   };
 
   const handleClearKey = () => {
+    keyTestRevision.current++;
     setApiKey('');
     clearSecureGeminiApiKey();
     setTestResult({ status: null, message: '' });
@@ -192,25 +164,20 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     }
     setIsTestingKey(true);
     setTestResult({ status: null, message: '' });
+    const revision = ++keyTestRevision.current;
     try {
       if (provider === 'gemini') {
-        const testRes = await testGeminiApiKeyOnline(cleanKey);
-        setTestResult({ status: testRes.valid ? 'valid' : 'invalid', message: testRes.message });
+        const testRes = await testGeminiApiKeyOnline(cleanKey, modelTier);
+        if (revision === keyTestRevision.current) {
+          setTestResult({ status: testRes.valid ? 'valid' : 'invalid', message: testRes.message });
+        }
       } else {
-        const res = await fetch('/api/validate-key', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider, apiKey: cleanKey, modelTier }),
-        });
-        const data = await res.json();
-        setTestResult(
-          res.ok && data.valid
-            ? { status: 'valid', message: 'API 키가 유효합니다.' }
-            : { status: 'invalid', message: data.message || 'API 키 검증 실패' }
-        );
+        setTestResult({ status: 'invalid', message: 'Gemini API 키만 지원합니다. Gemini를 선택해주세요.' });
       }
-    } catch (err: any) {
-      setTestResult({ status: 'invalid', message: err.message || '검증 서버 통신 실패' });
+    } catch (err: unknown) {
+      if (revision === keyTestRevision.current) {
+        setTestResult({ status: 'invalid', message: err instanceof Error ? err.message : 'Gemini 연결 확인 실패' });
+      }
     } finally {
       setIsTestingKey(false);
     }
@@ -284,43 +251,6 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
     }
   };
 
-  const handleStartWebLLMDownload = async () => {
-    setIsDownloadingModel(true);
-    setDownloadError(null);
-    setDownloadProgress({ progress: 0, text: '가중치 다운로드 준비 중...', loadedMB: 0, totalMB: localModel === 'llama3-8b' ? 4500 : 1520 });
-    try {
-      await downloadAndInitWebLLM(localModel, (progress) => setDownloadProgress(progress));
-      setIsModelDownloaded(true);
-      onStatusMessage?.({ type: 'success', text: `${localModel} 모델 가중치가 로컬 캐시에 안전하게 저장되었습니다.` });
-    } catch (err: any) {
-      setDownloadError(err.message || '모델 다운로드 중 문제가 발생했습니다.');
-    } finally {
-      setIsDownloadingModel(false);
-      setDownloadProgress(null);
-    }
-  };
-
-  const handleCancelWebLLMDownload = () => {
-    cancelWebLLMDownload();
-    setIsDownloadingModel(false);
-    setDownloadProgress(null);
-    onStatusMessage?.({ type: 'error', text: '모델 다운로드가 취소되었습니다.' });
-  };
-
-  const handlePurgeWebLLMCache = async () => {
-    if (!window.confirm('로컬 저장소에 캐시된 모델 가중치를 삭제하시겠습니까? (약 1.3GB~4.5GB 저장공간 확보)')) {
-      return;
-    }
-    try {
-      await purgeWebLLMCache();
-      setIsModelDownloaded(false);
-      onStatusMessage?.({ type: 'success', text: '로컬 모델 캐시가 완전히 삭제되었습니다.' });
-    } catch (err: any) {
-      onStatusMessage?.({ type: 'error', text: '캐시 삭제 실패: ' + err.message });
-    }
-  };
-
-  const localModelOptions = LOCAL_MODEL_OPTIONS;
   const ollamaSelectOptions: CustomSelectOption[] = ollamaModelsList.map((name) => ({
     value: name,
     label: name,
@@ -476,7 +406,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
             <CustomDarkSelect
               value={modelTier || 'gemini-3.8-flash'}
               options={CLOUD_MODEL_OPTIONS}
-              onChange={(val) => setModelTier(val)}
+              onChange={(val) => {
+                keyTestRevision.current++;
+                setModelTier(val);
+                setTestResult({ status: null, message: '' });
+              }}
               theme="dark"
               size="md"
               showSublabelInTrigger={true}
@@ -507,6 +441,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                   value={apiKey}
                   onChange={(e) => { 
                     const sanitized = sanitizeApiKey(e.target.value);
+                    keyTestRevision.current++;
                     setApiKey(sanitized); 
                     setTestResult({ status: null, message: '' }); 
                   }}
@@ -573,46 +508,11 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
       {/* 3. ON-DEVICE / LOCAL AI CONFIGURATION */}
       {engineType === 'local' && (
         <div className="space-y-4 pb-5 mb-5 border-b border-white/[0.06] animate-in fade-in duration-150">
-          {/* Sub-Mode Segmented Selector */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-white">
-              로컬 실행 엔진 방식
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.02] border border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => setLocalSubMode('ollama')}
-                className={`py-2 px-2.5 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  localSubMode === 'ollama'
-                    ? 'bg-white/[0.08] text-white font-semibold border border-white/10 shadow-xs'
-                    : 'text-neutral-200 hover:text-white font-medium border border-transparent'
-                }`}
-              >
-                <Server size={13} className={localSubMode === 'ollama' ? 'text-sky-300' : 'text-neutral-200'} />
-                <span className="truncate">Ollama Local Server</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLocalSubMode('webllm')}
-                className={`py-2 px-2.5 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  localSubMode === 'webllm'
-                    ? 'bg-white/[0.08] text-white font-semibold border border-white/10 shadow-xs'
-                    : 'text-neutral-200 hover:text-white font-medium border border-transparent'
-                }`}
-              >
-                <Cpu size={13} className={localSubMode === 'webllm' ? 'text-indigo-300' : 'text-neutral-200'} />
-                <span className="truncate">Browser WebGPU (WebLLM)</span>
-              </button>
-            </div>
-          </div>
-
-          {/* SUB-MODE A: OLLAMA LOCAL SERVER */}
-          {localSubMode === 'ollama' && (
+          {/* Ollama connection settings */}
             <div className="space-y-3.5 pt-1 animate-in fade-in duration-150">
               {/* Dynamic Helper Text for currently selected engine */}
               <p className="text-xs text-neutral-200 font-normal leading-snug">
-                권장 · 로컬 PC의 Ollama 프로세스를 통해 고속 오프라인 추론을 실행합니다.
+                Ollama 서버 연결을 확인할 수 있습니다. 거래 분석은 로컬 파서를 사용합니다.
               </p>
 
               {/* Ollama Endpoint Input & Test Connection Button */}
@@ -747,118 +647,6 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
                   </div>
                 )}
             </div>
-          )}
-
-          {/* SUB-MODE B: BROWSER WEBGPU (WEBLLM) */}
-          {localSubMode === 'webllm' && (
-            <div className="space-y-3.5 pt-1 animate-in fade-in duration-150">
-              {/* Dynamic Helper Text for currently selected engine */}
-              <p className="text-xs text-neutral-200 font-normal leading-snug">
-                클라이언트 순수 브라우저 환경에서 WebGPU 가속을 활용해 직접 추론합니다.
-              </p>
-
-              {/* WebGPU Status Check */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-white">
-                    온디바이스 브라우저 모델
-                  </label>
-                  {webGpuStatus === null ? (
-                    <span className="text-xs text-neutral-200 flex items-center gap-1 font-normal">
-                      <Loader2 size={11} className="animate-spin" /> WebGPU 확인 중
-                    </span>
-                  ) : webGpuStatus.supported ? (
-                    <span className="text-xs font-medium flex items-center gap-1 text-emerald-300">
-                      <CheckCircle2 size={12} className="text-emerald-300" />
-                      WebGPU 가속 지원
-                    </span>
-                  ) : (
-                    <span className="text-xs font-normal flex items-center gap-1 text-neutral-200">
-                      <XCircle size={12} />
-                      WebGPU 미지원 ({webGpuStatus.reason || '가속 불가'})
-                    </span>
-                  )}
-                </div>
-                <CustomDarkSelect
-                  value={localModel}
-                  options={localModelOptions}
-                  onChange={(val) => setLocalModel(val as any)}
-                  theme="dark"
-                  size="md"
-                  showSublabelInTrigger={true}
-                />
-              </div>
-
-              {/* Progress Bar when downloading */}
-              {isDownloadingModel && downloadProgress && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-neutral-200 font-normal">
-                    <span>{downloadProgress.text}</span>
-                    <span className="font-mono font-medium tabular-nums">{downloadProgress.progress}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-                    <div 
-                      className="h-full bg-white transition-all duration-200"
-                      style={{ width: `${downloadProgress.progress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {downloadError && (
-                <div className="text-xs text-rose-200 font-normal flex items-center gap-1.5 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                  <AlertTriangle size={13} className="text-rose-300 shrink-0" />
-                  <span>{downloadError}</span>
-                </div>
-              )}
-
-              {/* Action Button: Download / Cancel / Purge */}
-              <div className="flex items-center gap-2">
-                {!isModelDownloaded ? (
-                  isDownloadingModel ? (
-                    <button
-                      type="button"
-                      onClick={handleCancelWebLLMDownload}
-                      className="flex-1 py-2.5 px-3 rounded-xl text-xs font-medium border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-neutral-100 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <X size={13} />
-                      <span>다운로드 취소</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleStartWebLLMDownload}
-                      disabled={webGpuStatus?.supported === false}
-                      className="w-full bg-white/[0.04] hover:bg-white/[0.08] text-white border border-white/[0.08] rounded-xl py-2.5 flex items-center justify-center gap-1.5 transition-all active:scale-98 text-xs font-medium disabled:bg-white/[0.02] disabled:text-neutral-300 disabled:border-white/[0.06] cursor-pointer"
-                    >
-                      <Download size={13} />
-                      <span>모델 다운로드 ({localModel === 'llama3-8b' ? '4.5GB' : '1.5GB'})</span>
-                    </button>
-                  )
-                ) : (
-                  <div className="flex items-center justify-between gap-2 w-full p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                    <div className="text-xs text-emerald-200 font-medium flex items-center gap-1.5">
-                      <CheckCircle2 size={14} className="text-emerald-300 shrink-0" />
-                      <span>오프라인 추론 준비 완료 (캐시 보관 중)</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handlePurgeWebLLMCache}
-                      title="로컬 저장소 모델 가중치 삭제"
-                      className="py-1 px-2 rounded-lg text-xs border border-white/[0.08] bg-white/[0.04] text-neutral-100 hover:text-white hover:bg-white/[0.08] font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={12} />
-                      <span>캐시 삭제</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-xs leading-relaxed text-neutral-200 font-normal">
-                ⚠️ 모바일 브라우저 환경에서는 대용량 가중치 다운로드 시 메모리 부족(OOM)이나 급격한 배터리 소모가 발생할 수 있습니다.
-              </p>
-            </div>
-          )}
         </div>
       )}
     </div>

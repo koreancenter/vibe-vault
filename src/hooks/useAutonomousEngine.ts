@@ -79,12 +79,7 @@ export function useAutonomousEngine({
     } else if (builtInReady) {
       setEngineStatus('⚡ 기기 내장 AI 자동 연결됨 (Gemini Nano)');
     } else if (config.engineType === 'local') {
-      if (config.localSubMode === 'ollama') {
-        setEngineStatus(`🔒 온디바이스 AI 작동 중 (Ollama · ${config.ollamaModel || 'local'})`);
-      } else {
-        const model = config.localModel === 'llama3-8b' ? 'Llama 3' : 'Gemma 2B';
-        setEngineStatus(`🔒 온디바이스 AI 작동 중 (${model})`);
-      }
+      setEngineStatus('🔒 자동 로컬 재무 엔진 작동 중');
     } else {
       setEngineStatus('🔒 자동 로컬 재무 엔진 작동 중');
     }

@@ -16,7 +16,7 @@ import {
 } from './financialParser';
 import { assertCloudScanSource } from './scanValidation';
 import { generateSecureId } from './identifiers';
-import { isLocalLLMReady } from './ai/webllmManager';
+import { fetchAiEndpoint } from './ai/aiRequest';
 import { 
   saveAssetAccount, 
   getAllAssetAccounts, 
@@ -29,8 +29,7 @@ import {
 import {
   getSecureGeminiApiKey,
   sanitizeApiKey,
-  redactSensitiveKey,
-  directGeminiReceiptOCR
+  redactSensitiveKey
 } from './ai/geminiKeyManager';
 import { 
   differenceInDays
@@ -110,15 +109,6 @@ export async function parseReceiptWithResilience(
         attempts: 0
       };
     }
-    // Check if on-device model is ready
-    if (isLocalLLMReady()) {
-      const localData = parseReceiptTextLocally(rawFallbackText || '오프라인 영수증 분석', defaultCurrency);
-      return {
-        receipt: localData,
-        source: 'local_deterministic',
-        attempts: 0
-      };
-    }
     throw new Error('OFFLINE: 현재 오프라인 상태입니다. 영수증 이미지 OCR은 인터넷 연결이 필요하며, 영수증 텍스트를 직접 입력하거나 붙여넣어 주세요.');
   }
 
@@ -127,25 +117,22 @@ export async function parseReceiptWithResilience(
   const effectiveApiKey = sanitizeApiKey(resolvedConfig.apiKey) || getSecureGeminiApiKey() || '';
   const effectiveConfig: AIEngineConfig = {
     engineType: resolvedConfig.engineType || (effectiveApiKey ? 'byok' : 'local'),
-    localModel: resolvedConfig.localModel || 'gemma-2b',
     provider: resolvedConfig.provider || 'gemini',
     modelTier: resolvedConfig.modelTier || 'gemini-3.8-flash',
     apiKey: effectiveApiKey
   };
 
-  // Tier 3: On-Device AI mode check
+  // Image OCR requires cloud AI; local parsing can only process supplied text.
   if (effectiveConfig.engineType === 'local') {
-    if (!isLocalLLMReady() && !effectiveApiKey) {
-      if (rawFallbackText.trim()) {
-        const fallbackData = parseReceiptTextLocally(rawFallbackText, defaultCurrency);
-        return {
-          receipt: fallbackData,
-          source: 'local_fallback',
-          attempts: 0
-        };
-      }
-      throw new Error('ON_DEVICE_MODEL_NOT_READY: 온디바이스 AI(Beta / Labs) 모델이 아직 다운로드되지 않았습니다. 설정 > AI 엔진에서 모델을 다운로드하거나, 영수증 텍스트를 직접 입력해주세요.');
+    if (rawFallbackText.trim()) {
+      const fallbackData = parseReceiptTextLocally(rawFallbackText, defaultCurrency);
+      return {
+        receipt: fallbackData,
+        source: 'local_fallback',
+        attempts: 0
+      };
     }
+    throw new Error('영수증 이미지 OCR은 클라우드 AI가 필요합니다. 영수증 텍스트를 직접 입력해주세요.');
   }
 
   // Tier 2: If BYOK is active and no key is configured anywhere, fail early with user-friendly actionable prompt
@@ -170,12 +157,13 @@ export async function parseReceiptWithResilience(
       let data: any = null;
 
       try {
-        const res = await fetch('/api/parse-receipt', {
+        const res = await fetchAiEndpoint('/api/parse-receipt', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             image: imageBase64,
             mimeType,
+            defaultCurrency,
             engineConfig: effectiveConfig
           })
         });
@@ -203,9 +191,6 @@ export async function parseReceiptWithResilience(
 
         if (res.ok) {
           data = await res.json();
-        } else if (res.status === 404 && effectiveApiKey) {
-          // Cloudflare Pages static environment where /api is not present: direct BYOK Gemini API call
-          data = await directGeminiReceiptOCR(imageBase64, mimeType, effectiveApiKey, defaultCurrency as SupportedCurrency);
         } else {
           const errJson = await res.json().catch(() => ({}));
           throw new Error(errJson.error || `영수증 인식 실패 (HTTP ${res.status})`);
@@ -216,12 +201,7 @@ export async function parseReceiptWithResilience(
           throw fetchErr;
         }
 
-        // If backend fetch failed with network/404 on static hosting, attempt direct client-side OCR
-        if (effectiveApiKey && (errStr.includes('Failed to fetch') || errStr.includes('404') || errStr.includes('NetworkError'))) {
-          data = await directGeminiReceiptOCR(imageBase64, mimeType, effectiveApiKey, defaultCurrency as SupportedCurrency);
-        } else {
-          throw fetchErr;
-        }
+        throw fetchErr;
       }
       if (!data.receipt) {
         throw new Error('유효한 영수증 데이터 구조가 반환되지 않았습니다.');
@@ -283,16 +263,6 @@ export async function parseReceiptWithResilience(
         await new Promise(resolve => setTimeout(resolve, delayMs));
       }
     }
-  }
-
-  // Final fallback: If raw text is available, run local heuristic parser
-  if (rawFallbackText.trim()) {
-    const fallbackData = parseReceiptTextLocally(rawFallbackText, defaultCurrency);
-    return {
-      receipt: fallbackData,
-      source: 'local_fallback',
-      attempts: attempt
-    };
   }
 
   throw lastError || new Error('영수증 분석 중 오류가 발생했습니다. 다시 시도해주세요.');
@@ -359,7 +329,7 @@ export interface ParsedScreenshotResult {
 
 /**
  * 1. Screenshot-to-Balance Extraction (Multimodal):
- * Sends screenshot to /api/parse-asset-screenshot, cross-references with existing accounts,
+ * Parses a screenshot, cross-references with existing accounts,
  * and creates a ready-to-commit AssetScreenshotMutation without asking user to type single numbers.
  */
 export async function parseBrokerageScreenshot(
@@ -376,21 +346,20 @@ export async function parseBrokerageScreenshot(
   const currentKey = sanitizeApiKey(engineConfig?.apiKey) || getSecureGeminiApiKey() || '';
   const effectiveConfig: AIEngineConfig = {
     engineType: engineConfig?.engineType || (currentKey ? 'byok' : 'local'),
-    localModel: engineConfig?.localModel || 'gemma-2b',
     provider: engineConfig?.provider || 'gemini',
     modelTier: engineConfig?.modelTier || 'gemini-3.8-flash',
     apiKey: currentKey
   };
 
-  if (effectiveConfig.engineType === 'local' && !isLocalLLMReady() && !currentKey) {
-    throw new Error('ON_DEVICE_MODEL_NOT_READY: 온디바이스 AI(Beta / Labs) 모델이 로드되지 않았습니다. 설정 > AI 엔진에서 모델을 다운로드하거나 클라우드 AI(Gemini API 키)를 활성화해주세요.');
+  if (effectiveConfig.engineType === 'local') {
+    throw new Error('자산 이미지 OCR은 클라우드 AI가 필요합니다. 잔고를 직접 입력해주세요.');
   }
 
   if (effectiveConfig.engineType === 'byok' && !currentKey) {
     throw new Error('API_KEY_REQUIRED: 클라우드 AI 스크린샷 인식을 위해 Gemini API 키가 필요합니다. 설정에서 API 키를 등록해주세요.');
   }
 
-  const res = await fetch('/api/parse-asset-screenshot', {
+  const res = await fetchAiEndpoint('/api/parse-asset-screenshot', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -545,7 +514,7 @@ export async function orchestrateAutonomousFinancialText(
   // If engineConfig allows Gemini AI, attempt enhanced parsing
   if (engineConfig?.engineType !== 'local') {
     try {
-      const res = await fetch('/api/parse', {
+      const res = await fetchAiEndpoint('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -554,6 +523,10 @@ export async function orchestrateAutonomousFinancialText(
         })
       });
 
+      if (!res.ok && engineConfig?.engineType === 'byok' && engineConfig.apiKey) {
+        const data = await res.json();
+        throw new Error(data.error || `Gemini API 연결 실패 (HTTP ${res.status})`);
+      }
       if (res.ok) {
         const data = await res.json();
         const txs: ParsedTransactionResult[] = data.transactions || [];
@@ -573,9 +546,13 @@ export async function orchestrateAutonomousFinancialText(
             source: 'gemini'
           };
         }
+        if (engineConfig?.engineType === 'byok' && engineConfig.apiKey) {
+          throw new Error('Gemini 거래 분석 결과가 없습니다.');
+        }
       }
-    } catch {
-      // Fallback seamlessly to local deterministic parser
+    } catch (error) {
+      if (engineConfig?.engineType === 'byok' && engineConfig.apiKey) throw error;
+      console.warn('Transaction analysis request failed; using local parsing:', error);
     }
   }
 

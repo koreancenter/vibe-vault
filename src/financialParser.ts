@@ -335,7 +335,8 @@ export async function parseFinancialTextWithGeminiFallback(
 ): Promise<ParsedItem[]> {
   try {
     if (typeof fetch !== 'undefined') {
-      const res = await fetch('/api/parse', {
+      const { fetchAiEndpoint } = await import('./ai/aiRequest');
+      const res = await fetchAiEndpoint('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -344,6 +345,10 @@ export async function parseFinancialTextWithGeminiFallback(
         }),
       });
 
+      if (!res.ok && apiKey) {
+        const data = await res.json();
+        throw new Error(data.error || `Gemini API 연결 실패 (HTTP ${res.status})`);
+      }
       if (res.ok) {
         const data = await res.json();
         const rawItems: any[] = Array.isArray(data.items) && data.items.length > 0
@@ -353,9 +358,11 @@ export async function parseFinancialTextWithGeminiFallback(
           .map((t) => sanitizeAiItem(t, baseCurrency))
           .filter((item): item is ParsedItem => item !== null);
         if (validItems.length > 0) return validItems;
+        if (apiKey) throw new Error('Gemini 거래 분석 결과가 없습니다.');
       }
     }
   } catch (err) {
+    if (apiKey) throw err;
     console.warn('Gemini API fetch error, falling back to local deterministic:', err);
   }
 

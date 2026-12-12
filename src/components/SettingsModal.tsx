@@ -90,7 +90,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           engineType: draft.engineType,
           provider: draft.provider,
           modelTier: draft.modelTier,
-          localModel: draft.localModel,
           apiKey: cleanKey,
           localSubMode: draft.localSubMode,
           ollamaEndpoint: draft.ollamaEndpoint.trim(),

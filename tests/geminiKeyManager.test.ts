@@ -157,7 +157,6 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
       localSubMode: 'ollama',
       ollamaEndpoint: 'http://localhost:11434',
       ollamaModel: 'llama3.2:3b',
-      localModel: 'gemma-2b',
       provider: 'gemini',
       modelTier: 'gemini-3.8-flash',
       apiKey: '',
@@ -169,11 +168,25 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     expect(saved.ollamaModel).toBe('llama3.2:3b');
   });
 
+  it('maps a retired local engine preference to the safe local default', () => {
+    localStorage.setItem('vibe_engine_config', JSON.stringify({
+      engineType: 'local',
+      localSubMode: 'webllm',
+      ollamaEndpoint: 'http://127.0.0.1:11434',
+    }));
+    const config = getAIEngineConfig();
+    expect(config.engineType).toBe('local');
+    expect(config.localSubMode).toBe('ollama');
+    expect(config.ollamaEndpoint).toBe('http://127.0.0.1:11434');
+    saveAIEngineConfig(config);
+    expect(JSON.parse(localStorage.getItem('vibe_engine_config')!).localSubMode).toBe('ollama');
+  });
+
   it('9. Header-only API Key Transport: testGeminiApiKeyOnline sends key in x-goog-api-key header and never in URL', async () => {
     const { vi } = await import('vitest');
     const { testGeminiApiKeyOnline } = await import('../src/ai/geminiKeyManager');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash' }] }), {
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       })
@@ -185,6 +198,8 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     const [calledUrl, calledInit] = fetchSpy.mock.calls[0];
     expect(String(calledUrl)).not.toContain('key=');
     expect(String(calledUrl)).not.toContain(sampleKey);
+    expect(calledUrl).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent');
+    expect(calledInit?.method).toBe('POST');
     expect((calledInit?.headers as Record<string, string>)['x-goog-api-key']).toBe(sampleKey);
     fetchSpy.mockRestore();
   });

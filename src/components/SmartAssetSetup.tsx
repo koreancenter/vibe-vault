@@ -922,7 +922,8 @@ export const SmartAssetSetup: React.FC<SmartAssetSetupProps> = ({
 
     try {
       const config = getAIEngineConfig();
-      const response = await fetch('/api/parse-assets', {
+      const { fetchAiEndpoint } = await import('../ai/aiRequest');
+      const response = await fetchAiEndpoint('/api/parse-assets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

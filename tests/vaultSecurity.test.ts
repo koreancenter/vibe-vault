@@ -192,6 +192,8 @@ describe('Vault field encryption and key rotation', () => {
       id: 'guest-volatile-transaction'
     });
     vault.lockVault();
+    expect(localStorage.getItem(keyManager.ENCRYPTED_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(keyManager.SECURE_STORAGE_KEY)).toBeNull();
     await vi.waitFor(async () => {
       expect(await db.get('transactions', 'guest-volatile-transaction')).toBeUndefined();
     });
