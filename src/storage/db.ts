@@ -12,6 +12,7 @@ import {
   decryptField,
   decryptFieldWithKey,
   encryptFieldWithKey,
+  getActiveCryptoKey,
   resetVaultSecurity,
   hasVaultPin,
   registerGuestWipeHandler,
@@ -260,6 +261,7 @@ interface VibeVaultDB extends DBSchema {
       'by-date': string;
       'by-category': string;
       'by-type': string;
+      'by-import-batch': string;
     };
   };
   assetAccounts: {
@@ -321,7 +323,7 @@ export function closeDBConnection(): void {
 
 export function getDB() {
   if (!dbPromise) {
-    dbPromise = openDB<VibeVaultDB>('vibe-vault-db', 7, {
+    dbPromise = openDB<VibeVaultDB>('vibe-vault-db', 8, {
       upgrade(db, _oldVersion, _newVersion, transaction) {
         let txStore;
         if (!db.objectStoreNames.contains('transactions')) {
@@ -339,6 +341,9 @@ export function getDB() {
         }
         if (!txStore.indexNames.contains('by-type')) {
           txStore.createIndex('by-type', 'type');
+        }
+        if (!txStore.indexNames.contains('by-import-batch')) {
+          txStore.createIndex('by-import-batch', 'importBatchId');
         }
 
         // Multi-Brokerage Asset Accounts Store
@@ -606,6 +611,33 @@ export async function addTransactions(transactions: Transaction[]) {
     tx.store.put(t);
   }
   await tx.done;
+}
+
+export async function addTransactionsBatch(transactions: Transaction[]): Promise<void> {
+  const db = await getDB();
+  if (!hasStore(db, 'transactions')) throw new Error('Transaction store is unavailable.');
+  if (transactions.length) await getActiveCryptoKey();
+  const encrypted = await Promise.all(
+    transactions.map(t => encryptTransaction(sanitizeTransactionInput(t)))
+  );
+  const tx = db.transaction('transactions', 'readwrite');
+  await Promise.all([...encrypted.map(t => tx.store.add(t)), tx.done]);
+}
+
+export async function deleteTransactionsByBatchId(importBatchId: string): Promise<number> {
+  if (!importBatchId.trim()) throw new Error('Import batch ID is required.');
+  const db = await getDB();
+  if (!hasStore(db, 'transactions')) throw new Error('Transaction store is unavailable.');
+  const tx = db.transaction('transactions', 'readwrite');
+  let cursor = await tx.store.index('by-import-batch').openKeyCursor(importBatchId);
+  let count = 0;
+  while (cursor) {
+    await tx.store.delete(cursor.primaryKey);
+    count++;
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+  return count;
 }
 
 export async function replaceAllTransactions(transactions: Transaction[]) {

@@ -770,13 +770,15 @@ export function mergeTransactionsDeduplicated(
 
   const existingMap = new Map<string, Transaction>();
   const contentFingerprints = new Set<string>();
+  const importHashes = new Set<string>();
 
   for (const t of existingList) {
     existingMap.set(t.id, t);
     // Fingerprint: date_minute + amount + description
     const dateMinute = t.date ? t.date.substring(0, 16) : '';
     const fp = `${dateMinute}_${t.amount}_${t.description.trim().toLowerCase()}`;
-    contentFingerprints.add(fp);
+    if (t.importHash) importHashes.add(t.importHash);
+    else contentFingerprints.add(fp);
   }
 
   let addedCount = 0;
@@ -794,24 +796,40 @@ export function mergeTransactionsDeduplicated(
         const incomingTs = resolveRecordTimestampMs(incoming);
 
         if (incomingTs > 0 && currentTs > 0 && incomingTs < currentTs) {
-          // Keep newer local record intact
+          const merged = {
+            ...current,
+            importHash: current.importHash ?? incoming.importHash,
+            importBatchId: current.importBatchId ?? incoming.importBatchId,
+          };
+          resultList[idx] = merged;
+          existingMap.set(current.id, merged);
+          if (merged.importHash) importHashes.add(merged.importHash);
           skippedCount++;
         } else {
-          resultList[idx] = incoming;
-          existingMap.set(incoming.id, incoming);
+          const merged = {
+            ...incoming,
+            importHash: incoming.importHash ?? current.importHash,
+            importBatchId: incoming.importBatchId ?? current.importBatchId,
+            updatedAt: incoming.updatedAt ?? current.updatedAt,
+            deletedAt: incoming.deletedAt === undefined ? current.deletedAt : incoming.deletedAt,
+          };
+          resultList[idx] = merged;
+          existingMap.set(incoming.id, merged);
+          if (merged.importHash) importHashes.add(merged.importHash);
           updatedCount++;
         }
       }
     } else {
       const incomingMinute = incoming.date ? incoming.date.substring(0, 16) : '';
       const fp = `${incomingMinute}_${incoming.amount}_${incoming.description.trim().toLowerCase()}`;
-      if (contentFingerprints.has(fp)) {
+      if (incoming.importHash ? importHashes.has(incoming.importHash) : contentFingerprints.has(fp)) {
         // Skip duplicate identical transaction
         skippedCount++;
       } else {
         resultList.push(incoming);
         existingMap.set(incoming.id, incoming);
-        contentFingerprints.add(fp);
+        if (incoming.importHash) importHashes.add(incoming.importHash);
+        else contentFingerprints.add(fp);
         addedCount++;
       }
     }

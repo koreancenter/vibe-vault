@@ -12,6 +12,7 @@ import type { LegalNoticeTab } from './LegalNoticeModal';
 import { GuestExitConfirmModal } from './GuestExitConfirmModal';
 import { LocalVaultAuthModal } from './LocalVaultAuthModal';
 import { SEASON_THEMES, type SeasonThemeId, applySeasonTheme, getStoredSeasonTheme, SEASON_CHANGE_EVENT } from '../seasonTheme';
+import { APP_VERSION } from '../version';
 
 const LegalNoticeModal = lazyWithRetry(() => import('./LegalNoticeModal').then((m) => ({ default: m.LegalNoticeModal })));
 const DeveloperInfoModal = lazyWithRetry(() => import('./DeveloperInfoModal').then((m) => ({ default: m.DeveloperInfoModal })));
@@ -144,7 +145,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
         <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
           <div className="flex items-baseline gap-2.5">
             <span className="text-base sm:text-lg font-bold tracking-tight text-white">Vibe Vault</span>
-            <span className="font-mono text-[11px] text-neutral-400 tabular-nums">v0.1.2</span>
+            <span className="font-mono text-[11px] text-neutral-400 tabular-nums">v{APP_VERSION}</span>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <div className="hidden sm:flex items-center gap-1.5" role="group" aria-label={isKo ? '사계절 테마' : 'Season Theme'}>
@@ -180,7 +181,7 @@ export const WelcomeDashboardModal: React.FC<WelcomeDashboardModalProps> = ({
           <section className="space-y-6">
             <p className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--color-accent)]">NET TO DOT · LOCAL-FIRST VAULT</p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.15] max-w-2xl">
-              {isKo ? '당신의 기기 안에서만 완성되는 프라이빗 금융 금고.' : 'A private financial vault that lives solely on your device.'}
+              {isKo ? '내 기기 안에서만 완성되는 프라이빗 금융 금고.' : 'A private financial vault that lives solely on your device.'}
             </h1>
             <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-2xl">{t('welcome_manifesto')}</p>
 

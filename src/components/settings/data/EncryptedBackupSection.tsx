@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Lock, Share2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileText, Lock, Share2, Upload } from 'lucide-react';
 import { getAllTransactions } from '../../../storage/db';
 import {
   exportEncryptedBackup, decryptBackupData, isBinaryEnvelope, CryptoBackupError,
@@ -13,7 +13,7 @@ import { UnencryptedBackupPayloadV2 } from '../../../types';
 import { useI18n } from '../../../i18n';
 import type { SettingsDataTabProps } from '../SettingsDataTab';
 
-type Props = Pick<SettingsDataTabProps, 'onDataChanged' | 'onStatusMessage'> & {
+type Props = Pick<SettingsDataTabProps, 'onDataChanged' | 'onStatusMessage' | 'onOpenCsvImport'> & {
   errorMessage: (error: unknown) => string;
   lastBackupAt: string | null;
   setLastBackupAt: React.Dispatch<React.SetStateAction<string | null>>;
@@ -22,7 +22,7 @@ type Props = Pick<SettingsDataTabProps, 'onDataChanged' | 'onStatusMessage'> & {
 };
 
 export const EncryptedBackupSection: React.FC<Props> = ({
-  onDataChanged, onStatusMessage, errorMessage, lastBackupAt, setLastBackupAt,
+  onDataChanged, onStatusMessage, onOpenCsvImport, errorMessage, lastBackupAt, setLastBackupAt,
   lastExportedDate, setLastExportedDate,
 }) => {
   const { t } = useI18n();
@@ -324,6 +324,18 @@ export const EncryptedBackupSection: React.FC<Props> = ({
               onChange={handleRestoreFile}
             />
           </div>
+
+          {onOpenCsvImport && (
+            <button
+              type="button"
+              id="import-csv-settings-btn"
+              onClick={onOpenCsvImport}
+              className="w-full py-2.5 px-3 rounded-xl text-xs font-medium bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] text-neutral-100 hover:text-white flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
+            >
+              <FileText size={13} className="shrink-0 text-neutral-200" />
+              <span className="truncate">{t('csv_import_open')}</span>
+            </button>
+          )}
 
           {supportsWebShare && (
             <button

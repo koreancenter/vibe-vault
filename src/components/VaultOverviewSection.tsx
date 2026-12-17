@@ -29,7 +29,7 @@ import {
 import { detectCreditCardSettlement } from '../finance/lightweightDetectors';
 import { useI18n } from '../i18n';
 import { VaultNetWorthHero } from './vault/VaultNetWorthHero';
-import { VaultAllocationChart, PortfolioAllocationRow } from './vault/VaultAllocationChart';
+import type { PortfolioAllocationRow } from './vault/VaultAllocationChart';
 import {
   VaultAccountList,
   TrackedCreditCard,
@@ -38,6 +38,9 @@ import {
 import { VaultActionModals } from './vault/VaultActionModals';
 
 const TransferModal = lazyWithRetry(() => import('./VaultTransferModal'));
+const VaultAllocationChart = lazyWithRetry(() =>
+  import('./vault/VaultAllocationChart').then((m) => ({ default: m.VaultAllocationChart }))
+);
 
 interface VaultOverviewSectionProps {
   currentCurrency: SupportedCurrency;
@@ -52,6 +55,7 @@ interface VaultOverviewSectionProps {
   onNavigateToInsights?: () => void;
   openAddAccountSignal?: number;
   onConsumeAddAccountSignal?: () => void;
+  onInitialDataLoaded?: () => void;
 }
 
 export const VaultOverviewSection: React.FC<VaultOverviewSectionProps> = ({
@@ -66,6 +70,7 @@ export const VaultOverviewSection: React.FC<VaultOverviewSectionProps> = ({
   onNavigateToLedger,
   openAddAccountSignal = 0,
   onConsumeAddAccountSignal,
+  onInitialDataLoaded,
 }) => {
   const { t, language } = useI18n();
   const isKo = language === 'ko';
@@ -122,7 +127,10 @@ export const VaultOverviewSection: React.FC<VaultOverviewSectionProps> = ({
   }, []);
 
   useEffect(() => {
-    loadVaultData();
+    let active = true;
+    void loadVaultData().finally(() => {
+      if (active) onInitialDataLoaded?.();
+    });
 
     const handleDataChange = () => {
       loadVaultData();
@@ -137,10 +145,11 @@ export const VaultOverviewSection: React.FC<VaultOverviewSectionProps> = ({
     window.addEventListener('vibe-vault-data-reset', handleDataChange);
 
     return () => {
+      active = false;
       window.removeEventListener('vibe-vault-data-changed', handleDataChange);
       window.removeEventListener('vibe-vault-data-reset', handleDataChange);
     };
-  }, [loadVaultData]);
+  }, [loadVaultData, onInitialDataLoaded]);
 
   useEffect(() => {
     if (propTransactions && propTransactions.length > 0) {
@@ -614,14 +623,18 @@ export const VaultOverviewSection: React.FC<VaultOverviewSectionProps> = ({
 
       {/* 2. Asset Portfolio Allocation & Multi-Currency Exposure */}
       {hasRegisteredAccounts && (
-        <VaultAllocationChart
-          portfolioRows={portfolioRows}
-          accounts={accounts}
-          currentCurrency={currentCurrency}
-          fxRates={fxRates}
-          isLight={isLight}
-          stealthMode={stealthMode}
-        />
+        <div className="min-h-[312px]">
+          <Suspense fallback={<div className="min-h-[312px]" aria-hidden="true" />}>
+            <VaultAllocationChart
+              portfolioRows={portfolioRows}
+              accounts={accounts}
+              currentCurrency={currentCurrency}
+              fxRates={fxRates}
+              isLight={isLight}
+              stealthMode={stealthMode}
+            />
+          </Suspense>
+        </div>
       )}
 
       {/* 3. Categorized Account Cards, Credit Card Liabilities & Recent Transactions */}

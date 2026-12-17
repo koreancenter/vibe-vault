@@ -1,11 +1,11 @@
 import { useState, useCallback } from 'react';
 import { Transaction } from '../types';
+import { APP_VERSION, CHANGELOG_SEEN_KEY } from '../version';
 
 export type SettingsTabKey = 'assets' | 'spaces' | 'engine' | 'preferences' | 'privacy';
 export type SettingsSubTabKey = 'assets' | 'budget' | 'subscriptions';
 
 const VALID_SETTINGS_TABS: SettingsTabKey[] = ['assets', 'spaces', 'engine', 'preferences', 'privacy'];
-const CHANGELOG_VERSION = '0.1.2';
 
 export interface UseWorkspaceModalsOptions {
   onSyncPreferences: () => void;
@@ -23,6 +23,7 @@ export function useWorkspaceModals({
 
   // New Space Modal & Settings return-flow state
   const [isNewSpaceModalOpen, setIsNewSpaceModalOpen] = useState(false);
+  const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
 
   // Event Settlement Report Modal
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -32,7 +33,7 @@ export function useWorkspaceModals({
   const [hasUnreadChangelog, setHasUnreadChangelog] = useState(
     () =>
       typeof localStorage === 'undefined' ||
-      localStorage.getItem('vibe_changelog_seen_version') !== CHANGELOG_VERSION
+      localStorage.getItem(CHANGELOG_SEEN_KEY) !== APP_VERSION
   );
 
   // Receipt Scanner Modal
@@ -74,13 +75,20 @@ export function useWorkspaceModals({
     setIsSettingsOpen(true);
   }, []);
 
+  const openCsvImportModal = useCallback(() => {
+    setIsSettingsOpen(false);
+    setIsCsvImportOpen(true);
+  }, []);
+
+  const closeCsvImportModal = useCallback(() => setIsCsvImportOpen(false), []);
+
   // Changelog handlers
   const openChangelogModal = useCallback(() => {
     setIsChangelogOpen(true);
     setHasUnreadChangelog(false);
     if (typeof localStorage !== 'undefined') {
       try {
-        localStorage.setItem('vibe_changelog_seen_version', CHANGELOG_VERSION);
+        localStorage.setItem(CHANGELOG_SEEN_KEY, APP_VERSION);
       } catch {
         // Ignore storage quota or private mode restrictions
       }
@@ -122,6 +130,7 @@ export function useWorkspaceModals({
   // Vault lock cleanup
   const closeModalsOnVaultLock = useCallback(() => {
     setIsSettingsOpen(false);
+    setIsCsvImportOpen(false);
     setIsGuestExitModalOpen(false);
     onOpenWelcome?.();
   }, [onOpenWelcome]);
@@ -137,6 +146,9 @@ export function useWorkspaceModals({
     closeSettingsModal,
     // New Space return flow
     isNewSpaceModalOpen,
+    isCsvImportOpen,
+    openCsvImportModal,
+    closeCsvImportModal,
     openNewSpaceFromSettings,
     closeNewSpaceModal,
     // Report

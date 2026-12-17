@@ -16,6 +16,17 @@ afterEach(() => {
 });
 
 describe('Cloudflare Pages asset routing', () => {
+  it('revalidates HTML while keeping hashed assets immutable', () => {
+    const headers = readFileSync('public/_headers', 'utf8');
+    const cacheControl = (path: string) => {
+      const section = headers.split(/\n\n+/).find((block) => block.split('\n')[0] === path);
+      return section?.match(/^\s+Cache-Control:\s*(.+)$/m)?.[1];
+    };
+    expect(cacheControl('/')).toBe('no-cache, must-revalidate');
+    expect(cacheControl('/index.html')).toBe('no-cache, must-revalidate');
+    expect(cacheControl('/assets/*')).toBe('public, max-age=31536000, immutable');
+  });
+
   it('routes asset requests through the function and retains a directory-level 404', () => {
     const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
     expect(routes.include).toContain('/assets/*');

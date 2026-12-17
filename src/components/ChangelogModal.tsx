@@ -1,9 +1,9 @@
 import React from 'react';
 import { useI18n, LanguageCode } from '../i18n';
 import { BaseModal, Badge, Button } from './ui';
+import { APP_VERSION } from '../version';
 
-export const APP_VERSION = '0.1.2';
-export const CHANGELOG_SEEN_KEY = 'vibe_changelog_seen_version';
+export { APP_VERSION, CHANGELOG_SEEN_KEY } from '../version';
 
 export interface ChangelogEntry {
   version: string;
@@ -19,7 +19,6 @@ const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     version: 'v0.1.2',
     date: '2026.11.15',
-    isLatest: true,
     tag: {
       ko: 'Latest Release',
       en: 'Latest Release',
@@ -121,7 +120,7 @@ const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       eu: 'Initial Manifesto: 100% Local Encrypted Private Vault',
     },
     note: {
-      ko: 'Vibe Vault는 "내 금융 기록을 왜 남의 서버에 맡겨야 할까?"라는 질문에서 시작했습니다. 회원가입도, 중앙 데이터베이스도, 광고 추적기도 두지 않았습니다. 모든 장부와 영수증은 오직 당신의 브라우저 IndexedDB 안에서 AES-GCM-256으로 잠겨 있으며, 마스터 PIN을 아는 오직 당신만이 열 수 있습니다.',
+      ko: 'Vibe Vault는 "내 금융 기록을 왜 남의 서버에 맡겨야 할까?"라는 질문에서 시작했습니다. 회원가입도, 중앙 데이터베이스도, 광고 추적기도 두지 않았습니다. 모든 장부와 영수증은 오직 사용자의 브라우저 IndexedDB 안에서 AES-GCM-256으로 잠겨 있으며, 마스터 PIN을 아는 오직 당신만이 열 수 있습니다.',
       en: 'Vibe Vault began with a simple question: why should your financial life sit on someone else’s server? There are no sign-ups, no central databases, and no trackers. Every ledger entry stays sealed inside your browser’s IndexedDB with AES-GCM-256 encryption—readable only with your Master PIN.',
       ja: 'Vibe Vaultは「なぜ自分の金融記録を他人のサーバーに預けなければならないのか」という疑問から始まりました。会員登録も中央データベースも存在せず、すべての記録はブラウザ内のIndexedDBにAES-GCM-256で暗号化保存されます。',
       eu: 'Vibe Vault started with one principle: no accounts, no central databases, and no trackers. Every record remains sealed inside your browser IndexedDB with AES-GCM-256 encryption and your Master PIN.',
@@ -208,6 +207,29 @@ export interface ChangelogModalProps {
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose }) => {
   const { language, t } = useI18n();
   const copy = UI_COPY[language] || UI_COPY.en;
+  const entries = [
+    {
+      version: `v${APP_VERSION}`,
+      date: '2026.12.12',
+      isLatest: true,
+      title: t('changelog_020_title'),
+      tag: t('changelog_latest'),
+      note: t('changelog_020_note'),
+      highlights: [
+        t('changelog_020_backup'),
+        t('changelog_020_design'),
+        t('changelog_020_engines'),
+        t('changelog_020_reliability'),
+      ],
+    },
+    ...CHANGELOG_ENTRIES.map((entry) => ({
+      ...entry,
+      title: entry.title[language] || entry.title.en,
+      tag: entry.tag[language] || entry.tag.en,
+      note: entry.note[language] || entry.note.en,
+      highlights: entry.highlights[language] || entry.highlights.en,
+    })),
+  ];
 
   return (
     <BaseModal
@@ -253,12 +275,8 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
         />
 
         <div className="flex flex-col gap-9">
-          {CHANGELOG_ENTRIES.map((entry, idx) => {
-            const isLast = idx === CHANGELOG_ENTRIES.length - 1;
-            const entryTitle = entry.title[language] || entry.title.en;
-            const entryTag = entry.tag[language] || entry.tag.en;
-            const entryNote = entry.note[language] || entry.note.en;
-            const entryHighlights = entry.highlights[language] || entry.highlights.en;
+          {entries.map((entry, idx) => {
+            const isLast = idx === entries.length - 1;
 
             return (
               <article
@@ -290,23 +308,23 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose 
                     {entry.date}
                   </time>
                   <Badge variant={entry.isLatest ? 'accent' : 'default'}>
-                    {entryTag}
+                    {entry.tag}
                   </Badge>
                 </div>
 
                 {/* Title */}
                 <h3 className="text-base text-white font-semibold tracking-tight mt-2.5 leading-snug">
-                  {entryTitle}
+                  {entry.title}
                 </h3>
 
                 {/* Developer's Note */}
                 <p className="text-xs sm:text-sm text-neutral-200 font-normal leading-relaxed mt-3">
-                  {entryNote}
+                  {entry.note}
                 </p>
 
                 {/* Borderless Typographic Highlights */}
                 <ul className="mt-4 space-y-1.5">
-                  {entryHighlights.map((item) => (
+                  {entry.highlights.map((item) => (
                     <li
                       key={item}
                       className="flex items-baseline gap-2.5 text-xs text-neutral-300 leading-relaxed"
