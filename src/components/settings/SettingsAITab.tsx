@@ -19,6 +19,7 @@ import {
   getSecureGeminiApiKey,
   clearSecureGeminiApiKey,
   testGeminiApiKeyOnline,
+  listAvailableGeminiModels,
 } from '../../ai/geminiKeyManager';
 import { DEFAULT_GEMINI_MODEL, FAST_GEMINI_MODEL } from '../../ai/models';
 import { getAIEngineConfig } from '../../utils';
@@ -66,16 +67,30 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   onStatusMessage,
 }) => {
   const { t } = useI18n();
-  const cloudModelOptions: CustomSelectOption[] = [
-    { value: DEFAULT_GEMINI_MODEL, label: DEFAULT_GEMINI_MODEL, sublabel: t('settings_ai_model_fastest') },
-    { value: FAST_GEMINI_MODEL, label: FAST_GEMINI_MODEL, sublabel: t('settings_ai_model_fast') },
-  ];
-
   const initial = loadInitialDraft(initialDraft);
   const [engineType, setEngineType] = useState<'local' | 'byok'>(initial.engineType);
   const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic'>(initial.provider);
   const [modelTier, setModelTier] = useState<string>(initial.modelTier);
+  const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
   const [apiKey, setApiKey] = useState<string>(initial.apiKey);
+
+  const cloudModelOptions: CustomSelectOption[] = (() => {
+    const options: CustomSelectOption[] = [
+      { value: DEFAULT_GEMINI_MODEL, label: DEFAULT_GEMINI_MODEL, sublabel: t('settings_ai_model_fastest') },
+      { value: FAST_GEMINI_MODEL, label: FAST_GEMINI_MODEL, sublabel: t('settings_ai_model_fast') },
+    ];
+    const seen = new Set(options.map((opt) => opt.value));
+    for (const modelId of discoveredModels) {
+      if (!seen.has(modelId)) {
+        seen.add(modelId);
+        options.push({ value: modelId, label: modelId });
+      }
+    }
+    if (modelTier && !seen.has(modelTier)) {
+      options.push({ value: modelTier, label: modelTier });
+    }
+    return options;
+  })();
   const [showKey, setShowKey] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
   const keyTestRevision = useRef(0);
@@ -142,6 +157,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
   const handleClearKey = () => {
     keyTestRevision.current++;
     setApiKey('');
+    setDiscoveredModels([]);
     clearSecureGeminiApiKey();
     setTestResult({ status: null, message: '' });
     onStatusMessage?.({ type: 'success', text: t('settings_ai_key_deleted') });
@@ -161,6 +177,12 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
         const testRes = await testGeminiApiKeyOnline(cleanKey, modelTier);
         if (revision === keyTestRevision.current) {
           setTestResult({ status: testRes.valid ? 'valid' : 'invalid', message: t(testRes.messageKey, testRes.messageParams) });
+          if (testRes.valid) {
+            const models = await listAvailableGeminiModels(cleanKey);
+            if (revision === keyTestRevision.current && models.length > 0) {
+              setDiscoveredModels(models);
+            }
+          }
         }
       } else {
         setTestResult({ status: 'invalid', message: t('settings_ai_gemini_only') });

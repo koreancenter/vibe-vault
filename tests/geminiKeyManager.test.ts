@@ -38,6 +38,7 @@ import {
   sanitizeApiKey,
   isValidGeminiKeyFormat,
   testGeminiApiKeyOnline,
+  listAvailableGeminiModels,
   ENCRYPTED_STORAGE_KEY,
   SECURE_STORAGE_KEY
 } from '../src/ai/geminiKeyManager';
@@ -263,6 +264,26 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     expect(result.valid).toBe(false);
     expect(result.message).not.toContain(newKey);
     expect(result.message).toContain('[REDACTED_API_KEY]');
+    fetchSpy.mockRestore();
+  });
+
+  it('lists generateContent Gemini models using the key header', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        models: [
+          { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+          { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] },
+          { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] },
+          { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+        ],
+      })
+    );
+    const models = await listAvailableGeminiModels(` "${newKey}" `);
+    expect(models).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models');
+    expect(new Headers(init?.headers).get('x-goog-api-key')).toBe(newKey);
     fetchSpy.mockRestore();
   });
 });

@@ -344,3 +344,45 @@ export async function testGeminiApiKeyOnline(keyToTest: string, model = DEFAULT_
   }
 }
 
+/**
+ * Fetches available Gemini models that support `generateContent` using the user's BYOK key.
+ * Returns an empty array on validation/network/HTTP failure so callers keep curated defaults.
+ */
+export async function listAvailableGeminiModels(keyToTest: string): Promise<string[]> {
+  const clean = sanitizeApiKey(keyToTest);
+  if (!clean || !isValidGeminiKeyFormat(clean)) return [];
+
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': clean,
+      },
+    });
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    const rawModels = Array.isArray(data?.models) ? data.models : [];
+    const seen = new Set<string>();
+    const discovered: string[] = [];
+
+    for (const entry of rawModels) {
+      if (!entry || typeof entry !== 'object') continue;
+      const methods = Array.isArray(entry.supportedGenerationMethods)
+        ? entry.supportedGenerationMethods
+        : [];
+      if (!methods.includes('generateContent')) continue;
+      if (typeof entry.name !== 'string') continue;
+      const id = entry.name.replace(/^models\//, '').trim();
+      if (!id.startsWith('gemini-') || !/^[a-zA-Z0-9._-]+$/.test(id)) continue;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      discovered.push(id);
+    }
+
+    return discovered.sort();
+  } catch {
+    return [];
+  }
+}
+
