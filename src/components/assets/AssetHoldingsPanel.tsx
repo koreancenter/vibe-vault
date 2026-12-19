@@ -6,6 +6,7 @@ import { getAIEngineConfig, DEFAULT_USER_ASSETS, getUserActiveCurrencies, getCur
 import { getLocalizedCurrencyName, useI18n } from '../../i18n';
 import { ASSET_OVERDRAFT_NAME_PATTERN } from '../../assetDetection';
 import { detectCurrencyFromInstitution, ensureCurrencyRegistered, getBalancePlaceholder, getBalancePrefix } from './assetHelpers';
+import { BaseModal } from '../ui/BaseModal';
 
 const ASSET_TYPE_KEYS = {
   BANK: 'asset_type_bank',
@@ -978,42 +979,41 @@ export const AssetHoldingsPanel: React.FC<AssetHoldingsPanelProps> = ({
         </div>
       )}
       {/* Confirmation Modal for Resetting Assets */}
-      {showResetConfirmModal && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => setShowResetConfirmModal(false)}
-        >
-          <div 
-            className={`w-full max-w-xs rounded-2xl border p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 antialiased ${
-              isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-[#0E1015] border-white/[0.08] text-white'
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className={`text-base font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>{t('asset_reset_title')}</h3>
-            <p className={`text-xs font-normal leading-relaxed ${isLight ? 'text-slate-600' : 'text-neutral-200'}`}>
-              {t('asset_reset_confirm')}
-            </p>
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowResetConfirmModal(false)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                  isLight ? 'border-slate-200 text-slate-600 hover:bg-slate-50' : 'border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:bg-white/[0.07]'
-                }`}
-              >
-                {t('cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReset}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-all active:scale-95"
-              >
-                {t('asset_restore')}
-              </button>
-            </div>
+      <BaseModal
+        isOpen={showResetConfirmModal}
+        onClose={() => setShowResetConfirmModal(false)}
+        title={t('asset_reset_title')}
+        size="sm"
+        zIndexClass="z-50"
+        closeLabel={t('cancel')}
+        panelClassName={`max-w-xs ${isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-[#0E1015] border-white/[0.08] text-white'}`}
+        headerClassName={isLight ? 'border-slate-200' : 'border-white/[0.08]'}
+        footerClassName={isLight ? 'bg-white border-slate-200' : 'bg-[#0E1015] border-white/[0.08]'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowResetConfirmModal(false)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                isLight ? 'border-slate-200 text-slate-600 hover:bg-slate-50' : 'border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:bg-white/[0.07]'
+              }`}
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReset}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-all active:scale-95"
+            >
+              {t('asset_restore')}
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <p className={`text-xs font-normal leading-relaxed ${isLight ? 'text-slate-600' : 'text-neutral-200'}`}>
+          {t('asset_reset_confirm')}
+        </p>
+      </BaseModal>
     </>
   );
 };

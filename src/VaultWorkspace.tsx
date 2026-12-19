@@ -7,7 +7,7 @@ import {
   ParsedReceiptData,
   LaunchScreenMode,
 } from './types';
-import { isFxRatesPayload } from './fxRates';
+import { fetchFrankfurterRates, isFxRatesPayload } from './fxRates';
 import { generateSecureId } from './identifiers';
 import {
   Settings,
@@ -182,11 +182,21 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
           const data = await res.json();
           if (isFxRatesPayload(data)) {
             setFxRates(data);
-          } else {
-            console.warn('FX rates response did not match the expected format.');
+            return;
           }
-        } else if (!res.ok) {
-          console.warn(`FX rates request failed with HTTP ${res.status}.`);
+          console.warn('FX rates response did not match the expected format.');
+        }
+      } catch (error) {
+        console.warn(
+          'Local FX proxy unavailable; trying direct Frankfurter API.',
+          error instanceof Error ? error.name : 'Unknown error'
+        );
+      }
+
+      try {
+        const directRates = await fetchFrankfurterRates();
+        if (isFxRatesPayload(directRates)) {
+          setFxRates(directRates);
         }
       } catch (error) {
         console.warn(
@@ -724,7 +734,90 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
 
   return (
     <div className="w-full h-[100dvh] flex justify-center bg-[var(--surface-backdrop)] text-neutral-100 overflow-hidden font-sans antialiased transition-colors">
-      <div className="w-full max-w-[440px] lg:max-w-2xl h-full bg-[var(--surface-canvas)] border-x border-[var(--surface-subtle-border)] flex flex-col relative shadow-2xl transition-colors">
+      <div className="w-full max-w-[440px] lg:max-w-3xl xl:max-w-6xl h-full bg-[var(--surface-canvas)] border-x border-[var(--surface-subtle-border)] flex flex-col xl:flex-row relative shadow-2xl transition-colors">
+        {/* Desktop Persistent Left Navigation Rail (xl+) */}
+        <aside
+          aria-label="Desktop navigation"
+          className="hidden xl:flex xl:w-56 xl:shrink-0 xl:flex-col xl:justify-between border-r border-[var(--surface-subtle-border)] bg-[var(--surface-nav)]/60 backdrop-blur-xl px-4 py-5"
+        >
+          <div className="space-y-6">
+            <div className="px-2">
+              <div className="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+                <span>Vibe Vault</span>
+                <button
+                  type="button"
+                  onClick={modals.openChangelogModal}
+                  className="inline-flex items-center gap-1 text-[11px] font-normal text-neutral-300 hover:text-sky-400 cursor-pointer tabular-nums"
+                >
+                  <span>{APP_VERSION}</span>
+                  {modals.hasUnreadChangelog && (
+                    <span aria-hidden="true" className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-pulse" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <nav aria-label="주요 메뉴 (데스크톱)" className="flex flex-col gap-1.5">
+              {[
+                { id: 'vault', label: t('vault'), icon: ShieldCheck, onClick: handleNavigateToVault },
+                { id: 'insights', label: t('insights'), icon: ChartNoAxesCombined, onClick: handleNavigateToInsights },
+                { id: 'ledger', label: t('ledger'), icon: Wallet, onClick: handleNavigateToLedger },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = mainMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer ${
+                      active
+                        ? 'bg-white/[0.08] text-[var(--color-accent)] font-semibold'
+                        : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <Icon size={18} className={active ? 'stroke-[2.5]' : ''} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex flex-col gap-1.5 border-t border-white/[0.06] pt-4">
+            <button
+              type="button"
+              onClick={modals.openWelcomeModal}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <HelpCircle size={15} />
+              <span>{language === 'ko' ? '사용 가이드' : 'Guide'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => modals.openSettingsModal('assets')}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <Settings size={15} />
+              <span>{language === 'ko' ? '설정' : 'Settings'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => (hasVaultPin() ? lockVault() : modals.openGuestExitModal())}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              {hasVaultPin() ? <Lock size={15} /> : <LogOut size={15} />}
+              <span>
+                {language === 'ko'
+                  ? hasVaultPin() ? '금고 잠그기' : '게스트 종료'
+                  : hasVaultPin() ? 'Lock Vault' : 'Exit Guest'}
+              </span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="flex-1 min-w-0 h-full flex flex-col relative">
         {/* Toast Notification Banner */}
         {toastMessage && (
           <div
@@ -749,8 +842,8 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
           </div>
         )}
 
-        {/* 1. TOP HEADER */}
-        <header className="flex-none min-h-16 pt-[env(safe-area-inset-top)] border-b border-[var(--surface-subtle-border)] bg-[var(--surface-canvas)]/90 backdrop-blur-xl z-20 text-white transition-colors">
+        {/* 1. TOP HEADER (hidden on xl+ where left rail owns brand & utility actions) */}
+        <header className="xl:hidden flex-none min-h-16 pt-[env(safe-area-inset-top)] border-b border-[var(--surface-subtle-border)] bg-[var(--surface-canvas)]/90 backdrop-blur-xl z-20 text-white transition-colors">
           <div className="relative w-full h-16 px-4 flex items-center justify-between transition-all duration-300">
             <div className="flex items-center min-w-0">
               <h1 className="text-base font-bold tracking-tight text-white leading-tight flex items-center gap-1.5">
@@ -851,7 +944,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
           ref={scrollContainerRef}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className={`flex-1 w-full overflow-y-auto overscroll-contain px-4 pt-3 pb-24 scrollbar-none relative transition-all duration-300 ${
+          className={`flex-1 w-full overflow-y-auto overscroll-contain px-4 xl:px-8 pt-3 xl:pt-6 pb-24 scrollbar-none relative transition-all duration-300 ${
             isVaultLockedState ? 'filter blur-xl opacity-20 pointer-events-none select-none' : ''
           }`}
         >
@@ -980,7 +1073,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
 
         {/* 3. FIXED BOTTOM DOCK (AI Omnibar & Navigation) */}
         <footer className="flex-none backdrop-blur-2xl pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] z-20 transition-colors border-t bg-[var(--surface-nav)]/88 border-[var(--surface-subtle-border)]">
-          <div className="w-full px-4">
+          <div className="w-full max-w-3xl mx-auto px-4 xl:px-6">
             <OmnibarDock
               input={input}
               setInput={setInput}
@@ -1004,7 +1097,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
 
             <nav
               aria-label="주요 메뉴"
-              className="pt-1.5 flex items-center justify-around mt-1 border-t border-white/[0.04]"
+              className="xl:hidden pt-1.5 flex items-center justify-around mt-1 border-t border-white/[0.04]"
             >
               <button
                 id="bottom-nav-vault-btn"
@@ -1056,6 +1149,7 @@ export function VaultWorkspace({ onOpenWelcome }: { onOpenWelcome: () => void })
             </nav>
           </div>
         </footer>
+        </div>
 
         {/* 4. LAZY WORKSPACE MODALS */}
         <MountOnFirstOpen open={!!modals.selectedActionTransaction}>

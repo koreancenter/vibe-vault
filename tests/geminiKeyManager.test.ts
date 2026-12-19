@@ -38,10 +38,10 @@ import {
   sanitizeApiKey,
   isValidGeminiKeyFormat,
   testGeminiApiKeyOnline,
-  directGeminiReceiptOCR,
   ENCRYPTED_STORAGE_KEY,
   SECURE_STORAGE_KEY
 } from '../src/ai/geminiKeyManager';
+import { fetchAiEndpoint } from '../src/ai/aiRequest';
 import { getAIEngineConfig, saveAIEngineConfig } from '../src/utils';
 
 describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', () => {
@@ -230,11 +230,24 @@ describe('Gemini Key Manager Security Hardening (Masking & Encrypted Storage)', 
     fetchSpy.mockRestore();
   });
 
-  it('uses the key header for direct receipt OCR with a new credential', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      Response.json({ candidates: [{ content: { parts: [{ text: '{"totalAmount":1}' }] } }] })
-    );
-    await directGeminiReceiptOCR('YWJj', 'image/webp', ` "${newKey}" `);
+  it('uses the key header for receipt OCR via fetchAiEndpoint with failover', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429 }))
+      .mockResolvedValueOnce(
+        Response.json({ candidates: [{ content: { parts: [{ text: '{"totalAmount":12000}' }] } }] })
+      );
+    const res = await fetchAiEndpoint('/api/parse-receipt', {
+      method: 'POST',
+      body: JSON.stringify({
+        image: 'data:image/webp;base64,YWJj',
+        mimeType: 'image/webp',
+        engineConfig: { engineType: 'byok', provider: 'gemini', apiKey: ` "${newKey}" `, modelTier: 'gemini-3.8-flash' },
+      }),
+    });
+    expect(res.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('/gemini-3.8-flash:generateContent');
+    expect(String(fetchSpy.mock.calls[1][0])).toContain('/gemini-3.1-flash-lite:generateContent');
     const [url, init] = fetchSpy.mock.calls[0];
     expect(String(url)).not.toContain('key=');
     expect(String(url)).not.toContain(newKey);

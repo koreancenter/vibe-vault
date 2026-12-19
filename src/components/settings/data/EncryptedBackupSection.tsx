@@ -11,6 +11,7 @@ import {
 } from '../../../storage/vaultSnapshot';
 import { UnencryptedBackupPayloadV2 } from '../../../types';
 import { useI18n } from '../../../i18n';
+import { BaseModal } from '../../ui/BaseModal';
 import type { SettingsDataTabProps } from '../SettingsDataTab';
 
 type Props = Pick<SettingsDataTabProps, 'onDataChanged' | 'onStatusMessage' | 'onOpenCsvImport'> & {
@@ -352,218 +353,209 @@ export const EncryptedBackupSection: React.FC<Props> = ({
       </div>
 
       {/* Encrypted Full Vault Backup Export Modal */}
-      {isExportModalOpen && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => !isExportingBackup && setIsExportModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 bg-[#0E1015] backdrop-blur-2xl text-white antialiased"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <BaseModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        closeDisabled={isExportingBackup}
+        title={t('settings_backup_modal_title')}
+        subtitle={t('settings_backup_contents')}
+        size="sm"
+        zIndexClass="z-[120]"
+        closeLabel={t('cancel')}
+        panelClassName="bg-[#0E1015] border-white/[0.08]"
+        headerClassName="border-white/[0.08]"
+      >
+        <div className="space-y-4">
+          {exportPreview && (
+            <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
+              {[
+                { count: exportPreview.accountCount, label: t('settings_backup_accounts') },
+                { count: exportPreview.debtCount, label: t('settings_backup_debts') },
+                { count: exportPreview.transactionCount, label: t('settings_backup_transactions') },
+                { count: exportPreview.spaceCount, label: t('settings_backup_ledgers') },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="text-xs font-semibold text-white tabular-nums">{item.count}</div>
+                  <div className="text-[11px] text-neutral-300">{item.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="p-3 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold tracking-tight text-white">
-                {t('settings_backup_modal_title')}
-              </h3>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t('settings_backup_contents')}
-              </p>
+              <span className="text-xs font-medium text-sky-200 flex items-center gap-1.5">
+                <Lock size={12} className="text-sky-300 shrink-0" />
+                {t('settings_backup_encryption')}
+              </span>
+              <span className="text-xs text-neutral-200 font-normal block mt-0.5">
+                {t('settings_backup_encryption_desc')}
+              </span>
             </div>
-
-            {exportPreview && (
-              <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
-                {[
-                  { count: exportPreview.accountCount, label: t('settings_backup_accounts') },
-                  { count: exportPreview.debtCount, label: t('settings_backup_debts') },
-                  { count: exportPreview.transactionCount, label: t('settings_backup_transactions') },
-                  { count: exportPreview.spaceCount, label: t('settings_backup_ledgers') },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <div className="text-xs font-semibold text-white tabular-nums">{item.count}</div>
-                    <div className="text-[11px] text-neutral-300">{item.label}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="p-3 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] flex items-center justify-between gap-2">
-              <div>
-                <span className="text-xs font-medium text-sky-200 flex items-center gap-1.5">
-                  <Lock size={12} className="text-sky-300 shrink-0" />
-                  {t('settings_backup_encryption')}
-                </span>
-                <span className="text-xs text-neutral-200 font-normal block mt-0.5">
-                  {t('settings_backup_encryption_desc')}
-                </span>
-              </div>
-              <span className="text-xs text-sky-200 font-mono font-medium shrink-0">E2EE</span>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-neutral-100 block">
-                {t('settings_backup_passphrase')}
-              </label>
-              <input
-                type="password"
-                value={exportPassphrase}
-                onChange={(e) => setExportPassphrase(e.target.value)}
-                disabled={isExportingBackup}
-                placeholder={t('settings_backup_passphrase_placeholder')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && exportPassphrase.trim() && !isExportingBackup) {
-                    void handlePerformExport(preferredExportDelivery);
-                  }
-                }}
-                className="w-full px-3 py-2 rounded-xl text-xs border outline-none bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
-              />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={isExportingBackup}
-                  onClick={() => setIsExportModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors disabled:opacity-50"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="button"
-                  disabled={isExportingBackup || !exportPassphrase.trim()}
-                  onClick={() => void handlePerformExport(preferredExportDelivery === 'share' && supportsFileShare ? 'share' : 'download')}
-                  className="flex-1 py-2.5 rounded-xl bg-white text-black hover:bg-neutral-100 disabled:bg-white/35 disabled:text-black font-semibold text-xs transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1.5"
-                >
-                  {preferredExportDelivery === 'share' && supportsFileShare ? <Share2 size={13} /> : <Download size={13} />}
-                  <span>
-                    {isExportingBackup
-                      ? t('settings_backup_encrypting')
-                      : preferredExportDelivery === 'share' && supportsFileShare
-                        ? t('settings_backup_share_action')
-                        : t('settings_backup_save_file')}
-                  </span>
-                </button>
-              </div>
-
-              {supportsFileShare && preferredExportDelivery === 'download' && (
-                <button
-                  type="button"
-                  disabled={isExportingBackup || !exportPassphrase.trim()}
-                  onClick={() => void handlePerformExport('share')}
-                  className="w-full py-2.5 rounded-xl border border-sky-400/25 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-40 text-sky-100 font-medium text-xs transition-all flex items-center justify-center gap-1.5"
-                >
-                  <Share2 size={13} />
-                  <span>
-                    {t('settings_backup_share_cloud')}
-                  </span>
-                </button>
-              )}
-
-              {preferredExportDelivery === 'share' && (
-                <button
-                  type="button"
-                  disabled={isExportingBackup || !exportPassphrase.trim()}
-                  onClick={() => void handlePerformExport('download')}
-                  className="w-full py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] disabled:opacity-40 text-neutral-200 hover:text-white font-medium text-xs transition-all flex items-center justify-center gap-1.5"
-                >
-                  <Download size={13} />
-                  <span>{t('settings_backup_download_instead')}</span>
-                </button>
-              )}
-            </div>
+            <span className="text-xs text-sky-200 font-mono font-medium shrink-0">E2EE</span>
           </div>
-        </div>
-      )}
 
-      {/* Decrypt Password Prompt Modal */}
-      {isDecryptModalOpen && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => !isDecryptingBackup && setIsDecryptModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 bg-[#0E1015] backdrop-blur-2xl text-white antialiased"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="text-base font-bold tracking-tight text-white">
-                {t('settings_decrypt_title')}
-              </h3>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t('settings_decrypt_protected')}
-              </p>
-            </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-neutral-100 block">
+              {t('settings_backup_passphrase')}
+            </label>
+            <input
+              type="password"
+              value={exportPassphrase}
+              onChange={(e) => setExportPassphrase(e.target.value)}
+              disabled={isExportingBackup}
+              placeholder={t('settings_backup_passphrase_placeholder')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && exportPassphrase.trim() && !isExportingBackup) {
+                  void handlePerformExport(preferredExportDelivery);
+                }
+              }}
+              className="w-full px-3 py-2 rounded-xl text-xs border outline-none bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
+            />
+          </div>
 
-            <p className="text-xs text-neutral-200 leading-relaxed font-normal">
-              {t('settings_decrypt_desc')}
-            </p>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-neutral-100 block">
-                {t('settings_decrypt_passphrase')}
-              </label>
-              <input
-                type="password"
-                value={decryptPassphrase}
-                onChange={(e) => setDecryptPassphrase(e.target.value)}
-                disabled={isDecryptingBackup}
-                placeholder={t('settings_decrypt_placeholder')}
-                autoFocus
-                className="w-full px-3 py-2 rounded-xl text-xs border outline-none bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && decryptPassphrase.trim() && !isDecryptingBackup) {
-                    void handlePerformDecryption();
-                  }
-                }}
-              />
-            </div>
-
-            <div className="flex gap-2 pt-1">
+          <div className="space-y-2 pt-1">
+            <div className="flex gap-2">
               <button
                 type="button"
-                disabled={isDecryptingBackup}
-                onClick={() => {
-                  setIsDecryptModalOpen(false);
-                  setPendingEncryptedData(null);
-                }}
+                disabled={isExportingBackup}
+                onClick={() => setIsExportModalOpen(false)}
                 className="flex-1 py-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors disabled:opacity-50"
               >
                 {t('cancel')}
               </button>
               <button
                 type="button"
-                disabled={!decryptPassphrase.trim() || isDecryptingBackup}
-                onClick={() => void handlePerformDecryption()}
-                className="flex-1 py-2.5 rounded-xl bg-white text-black hover:bg-neutral-100 disabled:bg-white/35 disabled:text-black font-semibold text-xs transition-all active:scale-95 shadow-sm"
+                disabled={isExportingBackup || !exportPassphrase.trim()}
+                onClick={() => void handlePerformExport(preferredExportDelivery === 'share' && supportsFileShare ? 'share' : 'download')}
+                className="flex-1 py-2.5 rounded-xl bg-white text-black hover:bg-neutral-100 disabled:bg-white/35 disabled:text-black font-semibold text-xs transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1.5"
               >
-                {isDecryptingBackup
-                  ? t('settings_decrypting')
-                  : t('settings_decrypt_continue')}
+                {preferredExportDelivery === 'share' && supportsFileShare ? <Share2 size={13} /> : <Download size={13} />}
+                <span>
+                  {isExportingBackup
+                    ? t('settings_backup_encrypting')
+                    : preferredExportDelivery === 'share' && supportsFileShare
+                      ? t('settings_backup_share_action')
+                      : t('settings_backup_save_file')}
+                </span>
               </button>
             </div>
+
+            {supportsFileShare && preferredExportDelivery === 'download' && (
+              <button
+                type="button"
+                disabled={isExportingBackup || !exportPassphrase.trim()}
+                onClick={() => void handlePerformExport('share')}
+                className="w-full py-2.5 rounded-xl border border-sky-400/25 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-40 text-sky-100 font-medium text-xs transition-all flex items-center justify-center gap-1.5"
+              >
+                <Share2 size={13} />
+                <span>
+                  {t('settings_backup_share_cloud')}
+                </span>
+              </button>
+            )}
+
+            {preferredExportDelivery === 'share' && (
+              <button
+                type="button"
+                disabled={isExportingBackup || !exportPassphrase.trim()}
+                onClick={() => void handlePerformExport('download')}
+                className="w-full py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] disabled:opacity-40 text-neutral-200 hover:text-white font-medium text-xs transition-all flex items-center justify-center gap-1.5"
+              >
+                <Download size={13} />
+                <span>{t('settings_backup_download_instead')}</span>
+              </button>
+            )}
           </div>
         </div>
-      )}
+      </BaseModal>
+
+      {/* Decrypt Password Prompt Modal */}
+      <BaseModal
+        isOpen={isDecryptModalOpen}
+        onClose={() => {
+          setIsDecryptModalOpen(false);
+          setPendingEncryptedData(null);
+        }}
+        closeDisabled={isDecryptingBackup}
+        title={t('settings_decrypt_title')}
+        subtitle={t('settings_decrypt_protected')}
+        size="sm"
+        zIndexClass="z-[120]"
+        closeLabel={t('cancel')}
+        panelClassName="bg-[#0E1015] border-white/[0.08]"
+        headerClassName="border-white/[0.08]"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-neutral-200 leading-relaxed font-normal">
+            {t('settings_decrypt_desc')}
+          </p>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-neutral-100 block">
+              {t('settings_decrypt_passphrase')}
+            </label>
+            <input
+              type="password"
+              value={decryptPassphrase}
+              onChange={(e) => setDecryptPassphrase(e.target.value)}
+              disabled={isDecryptingBackup}
+              placeholder={t('settings_decrypt_placeholder')}
+              autoFocus
+              className="w-full px-3 py-2 rounded-xl text-xs border outline-none bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && decryptPassphrase.trim() && !isDecryptingBackup) {
+                  void handlePerformDecryption();
+                }
+              }}
+            />
+          </div>
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              disabled={isDecryptingBackup}
+              onClick={() => {
+                setIsDecryptModalOpen(false);
+                setPendingEncryptedData(null);
+              }}
+              className="flex-1 py-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors disabled:opacity-50"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={!decryptPassphrase.trim() || isDecryptingBackup}
+              onClick={() => void handlePerformDecryption()}
+              className="flex-1 py-2.5 rounded-xl bg-white text-black hover:bg-neutral-100 disabled:bg-white/35 disabled:text-black font-semibold text-xs transition-all active:scale-95 shadow-sm"
+            >
+              {isDecryptingBackup
+                ? t('settings_decrypting')
+                : t('settings_decrypt_continue')}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
 
       {/* Smart Deduplicated Merge / Overwrite Modal */}
-      {isMergeModalOpen && pendingRestorePayload && pendingRestoreSummary && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => !isRestoringBackup && setIsMergeModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 bg-[#0E1015] backdrop-blur-2xl text-white antialiased"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="text-base font-bold tracking-tight text-white">
-                {t('settings_restore_title')}
-              </h3>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t('settings_restore_snapshot', { version: pendingRestoreSummary.version })}
-              </p>
-            </div>
-
+      <BaseModal
+        isOpen={isMergeModalOpen && Boolean(pendingRestorePayload && pendingRestoreSummary)}
+        onClose={() => {
+          setIsMergeModalOpen(false);
+          setPendingRestorePayload(null);
+          setPendingRestoreSummary(null);
+        }}
+        closeDisabled={isRestoringBackup}
+        title={t('settings_restore_title')}
+        subtitle={pendingRestoreSummary ? t('settings_restore_snapshot', { version: pendingRestoreSummary.version }) : undefined}
+        size="sm"
+        zIndexClass="z-[120]"
+        closeLabel={t('settings_restore_cancel')}
+        panelClassName="bg-[#0E1015] border-white/[0.08]"
+        headerClassName="border-white/[0.08]"
+      >
+        {pendingRestoreSummary && (
+          <div className="space-y-4">
             <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
               {[
                 { count: pendingRestoreSummary.accountCount, label: t('settings_backup_accounts') },
@@ -625,8 +617,8 @@ export const EncryptedBackupSection: React.FC<Props> = ({
                 : t('settings_restore_cancel')}
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </BaseModal>
 
     </>
   );

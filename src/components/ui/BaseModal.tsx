@@ -110,9 +110,9 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, closeOnEscape, closeDisabled, onClose]);
 
-  if (!isOpen || typeof document === 'undefined') return null;
+  if (!isOpen) return null;
 
-  return createPortal(
+  const modalContent = (
     <div
       className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4 animate-in fade-in duration-150`}
       role="dialog"
@@ -185,7 +185,10 @@ export const BaseModal: React.FC<BaseModalProps> = ({
           </footer>
         )}
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  return typeof document === 'undefined'
+    ? modalContent
+    : createPortal(modalContent, document.body);
 };

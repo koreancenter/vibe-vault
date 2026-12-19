@@ -2,6 +2,12 @@ import { anonymizeFinancialInput } from '../security/piiSanitizer';
 import { generateSecureId } from '../identifiers';
 import { geminiHttpError, isValidGeminiKeyFormat, redactSensitiveKey, sanitizeApiKey } from './geminiKeyManager';
 export { geminiHttpErrorKey } from './geminiKeyManager';
+import {
+  DEFAULT_GEMINI_MODEL,
+  getGeminiCandidateModels,
+  isRetryableGeminiStatus,
+  stripImageDataUrlPrefix,
+} from './models';
 import type { AIEngineConfig } from '../utils';
 import type { TranslationKey } from '../locales';
 
@@ -71,23 +77,39 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
   if (isImage && !body.image) throw new Error('이미지 데이터가 필요합니다.');
 
   const parts = isImage
-    ? [{ inlineData: { data: body.image!.replace(/^data:image\/\w+;base64,/, ''), mimeType: body.mimeType || 'image/webp' } }, { text: instruction }]
+    ? [{ inlineData: { data: stripImageDataUrlPrefix(body.image!), mimeType: body.mimeType || 'image/webp' } }, { text: instruction }]
     : [{ text }];
-  const model = config.modelTier || 'gemini-3.8-flash';
-  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new LocalizedAiRequestError('유효하지 않은 Gemini 모델입니다.', 'settings_ai_model_invalid');
-  let response: Response;
-  try {
-    response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        ...(isImage ? {} : { systemInstruction: { parts: [{ text: instruction }] } }),
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
-      }),
-    });
-  } catch (error) {
-    const message = redactSensitiveKey(error instanceof Error ? error.message : String(error), key);
+  const preferredModel = config.modelTier || DEFAULT_GEMINI_MODEL;
+  if (!/^[a-zA-Z0-9._-]+$/.test(preferredModel)) throw new LocalizedAiRequestError('유효하지 않은 Gemini 모델입니다.', 'settings_ai_model_invalid');
+  const candidateModels = getGeminiCandidateModels(preferredModel);
+  let response: Response | undefined;
+  let lastNetworkError: unknown;
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
+    try {
+      const attempt = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          ...(isImage ? {} : { systemInstruction: { parts: [{ text: instruction }] } }),
+          generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+        }),
+      });
+      response = attempt;
+      if (attempt.ok || !isRetryableGeminiStatus(attempt.status) || i === candidateModels.length - 1) {
+        break;
+      }
+    } catch (error) {
+      lastNetworkError = error;
+      if (i === candidateModels.length - 1) {
+        const message = redactSensitiveKey(error instanceof Error ? error.message : String(error), key);
+        throw new LocalizedAiRequestError(`Gemini 네트워크 연결 및 CSP/CORS 설정을 확인해주세요: ${message}`, 'settings_ai_network_error', { error: message });
+      }
+    }
+  }
+  if (!response) {
+    const message = redactSensitiveKey(lastNetworkError instanceof Error ? lastNetworkError.message : String(lastNetworkError), key);
     throw new LocalizedAiRequestError(`Gemini 네트워크 연결 및 CSP/CORS 설정을 확인해주세요: ${message}`, 'settings_ai_network_error', { error: message });
   }
   if (!response.ok) {

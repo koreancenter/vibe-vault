@@ -98,7 +98,7 @@ All analytics run **client-side** (no `/api/subscriptions/detect` endpoint exist
 
 ### 7.2 At-Rest Encryption & Vault Auth (`src/security/vaultSecurity.ts`)
 - Encrypts sensitive fields/records with **AES-GCM-256** (prefixed `__VBE256__:`).
-- **Key derivation**: PBKDF2-SHA-256, 100,000 iterations for the local PIN token challenge (raw PIN is never stored).
+- **Key derivation**: PBKDF2-SHA-256, 600,000 iterations for new local PIN token challenges (with 100,000-iteration read compatibility for legacy metadata; raw PIN is never stored).
 - Supports configurable auto-lock (`timeoutMinutes`, `lockOnVisibilityHidden`), optional biometric wrap key metadata, and guest-mode wipe handlers that purge data and Service Worker caches.
 
 ### 7.3 Snapshots & Encrypted Backups (`src/storage/vaultSnapshot.ts`, `src/security/cryptoBackup.ts`)

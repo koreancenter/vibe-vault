@@ -20,7 +20,7 @@
  *      which complies with the strict Content Security Policy (CSP).
  */
 
-import { SupportedCurrency } from '../types';
+import { DEFAULT_GEMINI_MODEL } from './models';
 import type { TranslationKey } from '../locales';
 import {
   decryptField,
@@ -212,7 +212,7 @@ export async function setSecureGeminiApiKey(key: string): Promise<void> {
   parsed.provider = 'gemini';
   parsed.apiKey = masked;
   parsed.maskedApiKey = masked;
-  if (!parsed.modelTier) parsed.modelTier = 'gemini-3.8-flash';
+  if (!parsed.modelTier) parsed.modelTier = DEFAULT_GEMINI_MODEL;
   localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(parsed));
   inMemoryApiKey = clean;
 }
@@ -280,7 +280,7 @@ export function geminiHttpErrorKey(status: number): TranslationKey {
  * Tests a Gemini API key against Google's Generative Language endpoint
  * without leaking the key to logs.
  */
-export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-3.8-flash'): Promise<{
+export async function testGeminiApiKeyOnline(keyToTest: string, model = DEFAULT_GEMINI_MODEL): Promise<{
   valid: boolean;
   message: string;
   messageKey: TranslationKey;
@@ -344,118 +344,3 @@ export async function testGeminiApiKeyOnline(keyToTest: string, model = 'gemini-
   }
 }
 
-/**
- * Direct Client-Side Gemini Vision Call for Receipt OCR (Static SPA & Cloudflare Pages)
- * Calls `https://generativelanguage.googleapis.com` directly using the user's BYOK key.
- */
-export async function directGeminiReceiptOCR(
-  imageBase64: string,
-  mimeType: string = 'image/webp',
-  apiKey: string,
-  defaultCurrency: SupportedCurrency = 'KRW'
-): Promise<{ receipt: any }> {
-  const cleanKey = sanitizeApiKey(apiKey);
-  if (!cleanKey) {
-    throw new Error('API_KEY_REQUIRED: Gemini API 키가 설정되지 않았습니다.');
-  }
-  if (!isValidGeminiKeyFormat(cleanKey)) {
-    throw new Error('INVALID_API_KEY: API 키는 16자 이상이어야 하며 공백이나 제어 문자를 포함할 수 없습니다.');
-  }
-
-  const rawBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
-  const today = new Date().toISOString().slice(0, 10);
-
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent';
-
-  const payload = {
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            inlineData: {
-              data: rawBase64,
-              mimeType: mimeType || 'image/webp'
-            }
-          },
-          {
-            text: `You are an expert OCR receipt parsing AI. Analyze this receipt photo and extract structured transaction details.
-Requirements:
-1. "merchantName": Store or business name (e.g., "스타벅스 강남점", "Costco", "세븐일레븐").
-2. "date": Transaction date in strict ISO-8601 format (YYYY-MM-DD). If unreadable, fallback to "${today}".
-3. "totalAmount": Final total amount paid as a positive integer or float.
-4. "currency": ISO currency code ("KRW", "USD", "EUR", "JPY", "GBP"). Default to "${defaultCurrency}".
-5. "category": Strictly one of ["Food", "Living", "Transport", "Fixed", "Health", "Leisure", "Uncategorized"].
-6. "items": Array of purchased line items with "name", "price" (positive number), and optional "quantity".
-7. "confidenceScore": Float between 0.0 and 1.0.
-8. NEVER extract credit card numbers, personal telephone numbers, or account numbers.`
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      responseMimeType: 'application/json'
-    }
-  };
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cleanKey,
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}));
-      const errMsg = errJson?.error?.message || `HTTP ${response.status}`;
-      if (response.status === 400 && errMsg.includes('API key')) {
-        throw new Error('INVALID_API_KEY: 유효하지 않은 Gemini API 키입니다. 설정에서 키를 확인해주세요.');
-      }
-      if (response.status === 403 || response.status === 401) {
-        throw new Error('EXPIRED_API_KEY: Gemini API 키 인증에 실패했습니다 (권한 없음 또는 만료).');
-      }
-      throw new Error(`Gemini API 호출 실패: ${redactSensitiveKey(errMsg, cleanKey)}`);
-    }
-
-    const result = await response.json();
-    const candidateText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!candidateText) {
-      throw new Error('Gemini API로부터 영수증 분석 텍스트를 수신하지 못했습니다.');
-    }
-
-    const parsed = JSON.parse(candidateText);
-    const validCategories = ['Food', 'Living', 'Transport', 'Fixed', 'Health', 'Leisure', 'Uncategorized'];
-    const items = Array.isArray(parsed.items)
-      ? parsed.items.map((it: any) => ({
-          name: String(it.name || '품목').trim(),
-          price: Math.abs(Number(it.price)) || 0,
-          quantity: it.quantity ? Math.max(1, Number(it.quantity)) : 1,
-          amount: Math.abs(Number(it.price)) || 0
-        }))
-      : [];
-
-    const calculatedTotal = items.length > 0 && (!parsed.totalAmount || Number(parsed.totalAmount) === 0)
-      ? items.reduce((acc: number, it: any) => acc + (it.price * (it.quantity || 1)), 0)
-      : Math.abs(Number(parsed.totalAmount)) || 0;
-
-    const receipt = {
-      merchantName: String(parsed.merchantName || '영수증 결제').trim(),
-      date: parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : today,
-      totalAmount: calculatedTotal,
-      currency: (['KRW', 'USD', 'EUR', 'JPY', 'GBP'].includes(parsed.currency?.toUpperCase()) ? parsed.currency.toUpperCase() : defaultCurrency),
-      category: validCategories.includes(parsed.category) ? parsed.category : 'Living',
-      items,
-      confidenceScore: typeof parsed.confidenceScore === 'number' ? Math.min(1, Math.max(0, parsed.confidenceScore)) : 0.95,
-      merchant: String(parsed.merchantName || '영수증 결제').trim(),
-      suggestedCategory: validCategories.includes(parsed.category) ? parsed.category : 'Living'
-    };
-
-    return { receipt };
-  } catch (err: unknown) {
-    const rawMsg = err instanceof Error ? err.message : String(err);
-    throw new Error(redactSensitiveKey(rawMsg, cleanKey));
-  }
-}

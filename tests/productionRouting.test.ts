@@ -140,7 +140,7 @@ describe('static production Gemini BYOK', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 429 }));
     await expect(extractFinancialQueryIntent('food spending', engineConfig))
       .rejects.toThrow('HTTP 429');
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
   it('accepts a direct Gemini receipt as a cloud scan', async () => {

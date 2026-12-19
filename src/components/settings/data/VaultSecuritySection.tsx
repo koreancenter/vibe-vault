@@ -7,7 +7,7 @@ import {
   isBiometricAvailable as checkBiometricAvailable,
 } from '../../../security/vaultSecurity';
 import { useI18n } from '../../../i18n';
-import { Badge } from '../../ui';
+import { Badge, BaseModal } from '../../ui';
 import type { SettingsDataTabProps } from '../SettingsDataTab';
 
 type Props = Pick<SettingsDataTabProps, 'onClose' | 'isPinSet' | 'onPinChanged' | 'openPinSetupSignal' | 'onStatusMessage'> & {
@@ -281,152 +281,136 @@ export const VaultSecuritySection: React.FC<Props> = ({
       </div>
 
       {/* WebAuthn Biometric Enrollment Modal */}
-      {showBiometricEnrollModal && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => setShowBiometricEnrollModal(false)}
-        >
-          <div
-            className="w-full max-w-xs border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 bg-[#0E1015] backdrop-blur-2xl text-white antialiased"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="text-base font-bold tracking-tight text-white">{t('settings_biometric_register_title')}</h3>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t('settings_biometric_register_desc')}
-              </p>
-            </div>
+      <BaseModal
+        isOpen={showBiometricEnrollModal}
+        onClose={() => setShowBiometricEnrollModal(false)}
+        title={t('settings_biometric_register_title')}
+        subtitle={t('settings_biometric_register_desc')}
+        size="sm"
+        zIndexClass="z-[120]"
+        closeLabel={t('cancel')}
+        panelClassName="max-w-xs bg-[#0E1015] border-white/[0.08]"
+        headerClassName="border-white/[0.08]"
+      >
+        <form onSubmit={handleEnrollBiometric} className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-neutral-100 block">
+              {t('settings_pin_current')}
+            </label>
+            <input
+              type="password"
+              maxLength={12}
+              value={biometricPin}
+              onChange={(e) => setBiometricPin(e.target.value)}
+              placeholder={t('settings_pin_enter')}
+              className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
+              autoFocus
+            />
+          </div>
 
-            <form onSubmit={handleEnrollBiometric} className="space-y-3">
+          {biometricError && (
+            <div className="text-xs text-amber-200 font-medium flex items-center gap-1">
+              <span>{biometricError}</span>
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowBiometricEnrollModal(false)}
+              className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={biometricPin.length < 4 || isEnrollingBiometric}
+              className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm disabled:bg-white/35 disabled:text-black"
+            >
+              {t(isEnrollingBiometric ? 'settings_registering' : 'settings_biometric_register')}
+            </button>
+          </div>
+        </form>
+      </BaseModal>
+
+      {/* Vault PIN Setup / Remove Modal */}
+      <BaseModal
+        isOpen={showPinModal}
+        onClose={() => setShowPinModal(false)}
+        title={t(pinModalMode === 'set' ? 'settings_pin_set_title' : 'settings_pin_remove_title')}
+        subtitle={t(pinModalMode === 'set' ? 'settings_pin_set_desc' : 'settings_pin_remove_desc')}
+        size="sm"
+        zIndexClass="z-[120]"
+        closeLabel={t('cancel')}
+        panelClassName="max-w-xs bg-[#0E1015] border-white/[0.08]"
+        headerClassName="border-white/[0.08]"
+      >
+        <form onSubmit={handlePinSubmit} className="space-y-3">
+          {pinModalMode === 'set' ? (
+            <>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-neutral-100 block">
-                  {t('settings_pin_current')}
-                </label>
+                <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_new')}</label>
                 <input
                   type="password"
                   maxLength={12}
-                  value={biometricPin}
-                  onChange={(e) => setBiometricPin(e.target.value)}
-                  placeholder={t('settings_pin_enter')}
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder={t('settings_pin_new')}
                   className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
                   autoFocus
                 />
               </div>
-
-              {biometricError && (
-                <div className="text-xs text-amber-200 font-medium flex items-center gap-1">
-                  <span>{biometricError}</span>
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBiometricEnrollModal(false)}
-                  className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={biometricPin.length < 4 || isEnrollingBiometric}
-                  className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm disabled:bg-white/35 disabled:text-black"
-                >
-                  {t(isEnrollingBiometric ? 'settings_registering' : 'settings_biometric_register')}
-                </button>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_confirm')}</label>
+                <input
+                  type="password"
+                  maxLength={12}
+                  value={pinConfirmInput}
+                  onChange={(e) => setPinConfirmInput(e.target.value)}
+                  placeholder={t('settings_pin_confirm')}
+                  className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
+                />
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Vault PIN Setup / Remove Modal */}
-      {showPinModal && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => setShowPinModal(false)}
-        >
-          <div
-            className="w-full max-w-xs border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 bg-[#0E1015] backdrop-blur-2xl text-white antialiased"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="text-base font-bold tracking-tight text-white">
-                {t(pinModalMode === 'set' ? 'settings_pin_set_title' : 'settings_pin_remove_title')}
-              </h3>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t(pinModalMode === 'set' ? 'settings_pin_set_desc' : 'settings_pin_remove_desc')}
-              </p>
+            </>
+          ) : (
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_current')}</label>
+              <input
+                type="password"
+                maxLength={12}
+                value={currentPinInput}
+                onChange={(e) => setCurrentPinInput(e.target.value)}
+                placeholder={t('settings_pin_current')}
+                className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
+                autoFocus
+              />
             </div>
+          )}
 
-            <form onSubmit={handlePinSubmit} className="space-y-3">
-              {pinModalMode === 'set' ? (
-                <>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_new')}</label>
-                    <input
-                      type="password"
-                      maxLength={12}
-                      value={pinInput}
-                      onChange={(e) => setPinInput(e.target.value)}
-                      placeholder={t('settings_pin_new')}
-                      className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
-                      autoFocus
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_confirm')}</label>
-                    <input
-                      type="password"
-                      maxLength={12}
-                      value={pinConfirmInput}
-                      onChange={(e) => setPinConfirmInput(e.target.value)}
-                      placeholder={t('settings_pin_confirm')}
-                      className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
-                    />
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-neutral-100 block">{t('settings_pin_current')}</label>
-                  <input
-                    type="password"
-                    maxLength={12}
-                    value={currentPinInput}
-                    onChange={(e) => setCurrentPinInput(e.target.value)}
-                    placeholder={t('settings_pin_current')}
-                    className="w-full px-3 py-2 rounded-xl text-xs border outline-none font-mono tracking-widest text-center bg-white/[0.03] border-white/[0.08] text-white placeholder:text-neutral-300 focus:border-white/25"
-                    autoFocus
-                  />
-                </div>
-              )}
+          {pinError && (
+            <div className="text-xs text-amber-200 font-medium flex items-center gap-1">
+              <AlertTriangle size={12} className="text-amber-300 shrink-0" />
+              <span>{pinError}</span>
+            </div>
+          )}
 
-              {pinError && (
-                <div className="text-xs text-amber-200 font-medium flex items-center gap-1">
-                  <AlertTriangle size={12} className="text-amber-300 shrink-0" />
-                  <span>{pinError}</span>
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPinModal(false)}
-                  className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm"
-                >
-                  {t(pinModalMode === 'set' ? 'settings_pin_save' : 'settings_pin_remove')}
-                </button>
-              </div>
-            </form>
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowPinModal(false)}
+              className="flex-1 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-neutral-100 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition-colors"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2 rounded-xl bg-white text-black hover:bg-neutral-100 font-semibold text-xs transition-all active:scale-95 shadow-sm"
+            >
+              {t(pinModalMode === 'set' ? 'settings_pin_save' : 'settings_pin_remove')}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </BaseModal>
     </>
   );
 };

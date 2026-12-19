@@ -1,4 +1,9 @@
 import { GoogleGenAI } from '@google/genai';
+import {
+  FAST_GEMINI_MODEL,
+  getGeminiCandidateModels,
+  isRetryableGeminiStatus,
+} from '../ai/models';
 
 /**
  * Resilient Gemini content generation with multi-model failover.
@@ -12,10 +17,7 @@ export async function generateGeminiWithResilience(
     config?: any;
   }
 ) {
-  const preferredModel = params.model || 'gemini-3.1-flash-lite';
-  const candidateModels = preferredModel === 'gemini-3.1-flash-lite'
-    ? ['gemini-3.1-flash-lite', 'gemini-3.8-flash']
-    : [preferredModel, 'gemini-3.1-flash-lite'];
+  const candidateModels = getGeminiCandidateModels(params.model || FAST_GEMINI_MODEL);
 
   let lastError: unknown;
   for (const model of candidateModels) {
@@ -26,8 +28,7 @@ export async function generateGeminiWithResilience(
       });
     } catch (err: any) {
       lastError = err;
-      const status = err?.status;
-      if (status === 503 || status === 429 || status === 404 || status === 500) {
+      if (isRetryableGeminiStatus(err?.status)) {
         continue;
       }
       throw err;

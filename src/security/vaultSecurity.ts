@@ -3,7 +3,7 @@
  * 
  * Standards & Algorithms:
  * - Cipher: AES-GCM-256 (Authenticated Encryption with Associated Data)
- * - Key Derivation: PBKDF2 with SHA-256, 100,000 iterations
+ * - Key Derivation: PBKDF2 with SHA-256, 600,000 iterations (OWASP; 100,000 legacy read compatibility)
  * - Non-extractable Web Crypto Key: Device master key is generated with { extractable: false }
  *   stored in a dedicated, isolated IndexedDB keystore ('vibe-vault-keystore').
  * - Zero-Knowledge PIN Protection: User PIN is verified via encrypted token challenge.
@@ -46,10 +46,14 @@ export interface VaultLockConfig {
   lockOnVisibilityHidden: boolean;
 }
 
+const LEGACY_PIN_PBKDF2_ITERATIONS = 100_000;
+const DEFAULT_PIN_PBKDF2_ITERATIONS = 600_000;
+
 interface PinMetadata {
   saltHex: string;
   verifyIvHex: string;
   verifyCiphertextB64: string;
+  iterations?: number;
 }
 
 interface BiometricMetadata {
@@ -182,7 +186,11 @@ function getKeystoreDB(): Promise<IDBPDatabase<any>> {
 /**
  * Derives a PBKDF2 AES-GCM-256 key from a user PIN and salt
  */
-async function derivePinKey(pin: string, salt: Uint8Array): Promise<CryptoKey> {
+async function derivePinKey(
+  pin: string,
+  salt: Uint8Array,
+  iterations: number = DEFAULT_PIN_PBKDF2_ITERATIONS
+): Promise<CryptoKey> {
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
     'raw',
@@ -196,7 +204,7 @@ async function derivePinKey(pin: string, salt: Uint8Array): Promise<CryptoKey> {
     {
       name: 'PBKDF2',
       salt,
-      iterations: 100000,
+      iterations,
       hash: 'SHA-256'
     },
     keyMaterial,
@@ -314,7 +322,8 @@ export async function setVaultPin(newPin: string): Promise<void> {
   const meta: PinMetadata = {
     saltHex: bufferToHex(salt.buffer),
     verifyIvHex: bufferToHex(iv.buffer),
-    verifyCiphertextB64: bufferToBase64(ciphertextBuffer)
+    verifyCiphertextB64: bufferToBase64(ciphertextBuffer),
+    iterations: DEFAULT_PIN_PBKDF2_ITERATIONS,
   };
 
   const targetKeyId = `pin:${bufferToHex(salt.buffer)}`;
@@ -350,7 +359,10 @@ export async function verifyVaultPin(pin: string): Promise<boolean> {
     const iv = new Uint8Array(hexToBuffer(meta.verifyIvHex));
     const ciphertext = base64ToBuffer(meta.verifyCiphertextB64);
 
-    const pinKey = await derivePinKey(pin, salt);
+    const iterations = typeof meta.iterations === 'number' && meta.iterations >= LEGACY_PIN_PBKDF2_ITERATIONS
+      ? meta.iterations
+      : LEGACY_PIN_PBKDF2_ITERATIONS;
+    const pinKey = await derivePinKey(pin, salt, iterations);
     const decryptedBuffer = await window.crypto.subtle.decrypt(
       { name: 'AES-GCM', iv },
       pinKey,

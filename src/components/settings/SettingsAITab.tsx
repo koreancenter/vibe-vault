@@ -20,6 +20,7 @@ import {
   clearSecureGeminiApiKey,
   testGeminiApiKeyOnline,
 } from '../../ai/geminiKeyManager';
+import { DEFAULT_GEMINI_MODEL, FAST_GEMINI_MODEL } from '../../ai/models';
 import { getAIEngineConfig } from '../../utils';
 import {
   BuiltInAIStatus,
@@ -51,7 +52,7 @@ function loadInitialDraft(initialDraft?: AIEngineDraft | null): AIEngineDraft {
   return {
     engineType: cfg.engineType || 'byok',
     provider: cfg.provider || 'gemini',
-    modelTier: cfg.modelTier || 'gemini-3.8-flash',
+    modelTier: cfg.modelTier || DEFAULT_GEMINI_MODEL,
     apiKey: cfg.apiKey || getSecureGeminiApiKey() || '',
     localSubMode: cfg.localSubMode || 'ollama',
     ollamaEndpoint: cfg.ollamaEndpoint || 'http://localhost:11434',
@@ -66,8 +67,8 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
 }) => {
   const { t } = useI18n();
   const cloudModelOptions: CustomSelectOption[] = [
-    { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash', sublabel: t('settings_ai_model_fastest') },
-    { value: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite', sublabel: t('settings_ai_model_fast') },
+    { value: DEFAULT_GEMINI_MODEL, label: DEFAULT_GEMINI_MODEL, sublabel: t('settings_ai_model_fastest') },
+    { value: FAST_GEMINI_MODEL, label: FAST_GEMINI_MODEL, sublabel: t('settings_ai_model_fast') },
   ];
 
   const initial = loadInitialDraft(initialDraft);
@@ -405,7 +406,7 @@ export const SettingsAITab: React.FC<SettingsAITabProps> = ({
               </span>
             </div>
             <CustomDarkSelect
-              value={modelTier || 'gemini-3.8-flash'}
+              value={modelTier || DEFAULT_GEMINI_MODEL}
               options={cloudModelOptions}
               onChange={(val) => {
                 keyTestRevision.current++;

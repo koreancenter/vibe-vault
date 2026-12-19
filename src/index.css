@@ -150,7 +150,7 @@ body, #root {
   background-image: radial-gradient(ellipse 80% 42% at 50% -8%, var(--surface-ambient), transparent 72%);
   background-attachment: fixed;
   color: #EDEDED;
-  min-height: 100vh;
+  min-height: 100dvh;
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;
   letter-spacing: -0.015em;
   text-rendering: optimizeLegibility;

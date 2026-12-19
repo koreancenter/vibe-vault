@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useI18n } from '../i18n';
+import { BaseModal } from './ui/BaseModal';
 
 interface PWAInstallProps {
   theme?: 'light' | 'dark' | 'system';
@@ -28,82 +29,60 @@ export const IOSInstallModal: React.FC<{
   theme?: string;
 }> = ({ isOpen, onClose }) => {
   const { t } = useI18n();
-  if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-      onClick={onClose}
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('settings_ios_title')}
+      subtitle={t('settings_ios_desc')}
+      size="sm"
+      zIndexClass="z-50"
+      closeLabel={t('close')}
+      panelClassName="bg-[#0E1015] border-white/[0.08] rounded-3xl"
+      headerClassName="border-white/[0.06]"
+      footerClassName="bg-[#0E1015] border-white/[0.06]"
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-3 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.99] cursor-pointer"
+        >
+          {t('settings_ios_done')}
+        </button>
+      }
     >
-      <div
-        className="w-full max-w-sm flex flex-col bg-[#0E1015] border border-white/[0.08] rounded-3xl text-neutral-100 antialiased shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.06] shrink-0">
-            <div>
-              <h2 className="text-base font-bold tracking-tight text-white">{t('settings_ios_title')}</h2>
-              <p className="text-xs text-neutral-200 font-normal mt-0.5">
-                {t('settings_ios_desc')}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-200 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-              aria-label={t('close')}
-            >
-              <X size={17} />
-            </button>
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
+            1
           </div>
+          <p className="text-xs text-neutral-200 font-normal leading-relaxed">
+            {t('settings_ios_step1')}
+            <Share2 className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
+          </p>
+        </div>
 
-          {/* Clean Minimalist Steps */}
-          <div className="space-y-4 p-6">
-            {/* Step 1 */}
-            <div className="flex items-start gap-3">
-              <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
-                1
-              </div>
-              <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                {t('settings_ios_step1')}
-                <Share2 className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="flex items-start gap-3">
-              <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
-                2
-              </div>
-              <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                {t('settings_ios_step2')}
-                <PlusSquare className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="flex items-start gap-3">
-              <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
-                3
-              </div>
-              <p className="text-xs text-neutral-200 font-normal leading-relaxed">
-                {t('settings_ios_step3')}
-              </p>
-            </div>
+        <div className="flex items-start gap-3">
+          <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
+            2
           </div>
+          <p className="text-xs text-neutral-200 font-normal leading-relaxed">
+            {t('settings_ios_step2')}
+            <PlusSquare className="w-3.5 h-3.5 inline text-neutral-200 ml-1" />
+          </p>
+        </div>
 
-          {/* Cohesive Action Button */}
-          <div className="px-6 py-4 border-t border-white/[0.06] shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-3 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.99] cursor-pointer"
-            >
-              {t('settings_ios_done')}
-            </button>
+        <div className="flex items-start gap-3">
+          <div className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white flex items-center justify-center shrink-0 mt-0.5">
+            3
           </div>
+          <p className="text-xs text-neutral-200 font-normal leading-relaxed">
+            {t('settings_ios_step3')}
+          </p>
         </div>
       </div>
+    </BaseModal>
   );
 };
 
