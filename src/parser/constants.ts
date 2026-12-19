@@ -323,7 +323,7 @@ export const CATEGORY_LEXICON: CategoryRule[] = [
     category: 'Fixed',
     subCategory: 'Finance',
     patterns: [
-      /주택청약|청약|적금|예금|펀드|투자|국민연금|건강보험|실손보험|삼성화재|현대해상|db손해보험|kb손해보험|교보생명|대출|대출이자|이자납입|학자금/i,
+      /주택청약|청약|적금|저금|예금|펀드|투자|국민연금|건강보험|실손보험|삼성화재|현대해상|db손해보험|kb손해보험|교보생명|대출|대출이자|이자납입|학자금/i,
     ],
     confidence: 0.96,
   },

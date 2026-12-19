@@ -207,7 +207,7 @@ export function parseFinancialText(text: string, baseCurrency = 'KRW'): ParsedIt
     const clauseDate = extractExplicitDate(clause) ?? commonDate;
     const cardSettlementMatch = detectCreditCardSettlement(clause);
     const isPurchase = /(?:순두부|찌개|식사|점심|저녁|커피|카페|스타벅스|마트|장보기|다이소|편의점|배달|치킨|피자|파스타|택시|주유|옷|신발|병원|약국)/i.test(clause);
-    const isTransfer = (cardSettlementMatch !== null || /(?:자동이체|송금|적금|예금|청약|주택청약|저축|통장으로|계좌로|to\s*account|savings)/i.test(clause)) && !isPurchase;
+    const isTransfer = (cardSettlementMatch !== null || /(?:자동이체|송금|적금|저금|예금|청약|주택청약|저축|통장으로|계좌로|to\s*account|savings)/i.test(clause)) && !isPurchase;
 
     if (isIncome) {
       type = 'income';
@@ -743,13 +743,13 @@ export function parseFinancialInputDeterministically(rawPrompt: string, debts: D
 
   // 3. Transfers / Savings
   const isPurchaseItem = /(?:순두부|찌개|식사|점심|저녁|커피|카페|스타벅스|마트|장보기|다이소|편의점|배달|치킨|피자|파스타|택시|주유|옷|신발|병원|약국|화장지|영양제)/i.test(sanitized);
-  const isPureTransfer = /(?:자동이체|송금|적금|예금|청약|주택청약|저축|통장으로|계좌로|에게\s*이체|to\s*account|savings)/i.test(sanitized);
+  const isPureTransfer = /(?:자동이체|송금|적금|저금|예금|청약|주택청약|저축|통장으로|계좌로|에게\s*이체|to\s*account|savings)/i.test(sanitized);
   const isGenericTransfer = /(?:이체|transfer|wire)/i.test(sanitized) && !isPurchaseItem && notExpense;
 
   if ((isPureTransfer || isGenericTransfer) && !isPurchaseItem && detectedAmount) {
     let desc = '계좌 이체 / 저축';
     if (/청약/i.test(sanitized)) desc = '주택청약 납입';
-    else if (/적금/i.test(sanitized)) desc = '적금 저축';
+    else if (/적금|저금/i.test(sanitized)) desc = '적금 저축';
     else if (/송금/i.test(sanitized)) desc = '계좌 송금';
 
     results.push({

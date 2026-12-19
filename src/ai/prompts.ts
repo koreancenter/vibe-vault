@@ -152,6 +152,7 @@ Schema for each ParsedItem:
   "currency": string (e.g. "KRW", "USD", "JPY", "EUR", "GBP"),
   "category": string (e.g. "Food", "Dining", "Cafe", "Living", "Transport", "Fixed", "Health", "Leisure", "Salary", "Savings", "Refund", "Uncategorized"),
   "merchant": string,
+  "paymentMethod": string (optional, e.g. "카드", "통장", "계좌이체", "현금"),
   "note": string (optional, e.g. "Split 50/50 with John")
 }
 
@@ -198,9 +199,15 @@ Schema for each ParsedItem:
      * totalAmount: total purchase amount before split
      * amount: monthly installment amount (Math.floor(totalAmount / installmentMonths)) or total purchase amount
 
-5. CATEGORY INFERENCE:
+5. CATEGORY & TRANSACTION TYPE INFERENCE:
    - Map inferences cleanly to standard category keys regardless of language:
      "Food", "Dining", "Cafe", "Living", "Transport", "Fixed", "Health", "Leisure", "Salary", "Savings", "Refund", "Uncategorized".
+   - Savings & Deposits (저금, 적금, 예금, 저축, savings, deposit, 貯金):
+     * MUST use type: "transfer" (NOT "income" and NOT "expense"), category: "Savings", paymentMethod: "계좌이체".
+   - Debt Repayment & Loans (빌린 돈 상환, 빚 갚음, 대출 상환, 원금 상환, pay back, repay, loan payment, 返済):
+     * MUST use type: "transfer" (NOT "expense" / "Living"), category: "Fixed", paymentMethod: "계좌이체".
+   - Bonus / Salary / Income (보너스, 상여금, 급여, 월급, 용돈 받음, salary, bonus, 給料):
+     * Use type: "income", category: "Salary", paymentMethod: "통장".
 
 Output a strict JSON array of ParsedItem objects.`;
 }
@@ -216,6 +223,7 @@ export const TRANSACTION_PARSE_SCHEMA = {
       currency: { type: Type.STRING, description: "Currency code, e.g. KRW, USD, JPY, EUR, GBP" },
       category: { type: Type.STRING, description: "Standard category key: Food, Living, Transport, Fixed, Health, Leisure, Salary, etc." },
       merchant: { type: Type.STRING, description: "Clean merchant or item title" },
+      paymentMethod: { type: Type.STRING, description: "Payment method when inferable (e.g. 카드, 통장, 계좌이체, 현금)" },
       note: { type: Type.STRING, description: "Optional note for split-bill explanation" },
       installmentMonths: { type: Type.INTEGER, description: "Total installment months if installment detected (e.g. 10)" },
       isInterestFree: { type: Type.BOOLEAN, description: "True if zero-interest installment" },

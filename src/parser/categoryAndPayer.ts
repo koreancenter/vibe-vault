@@ -177,7 +177,7 @@ export function normalizeTransactionCategory(
   }
 
   // 2. Transfer / Savings check
-  if (type === 'TRANSFER' || /이체|저축|적금|예금|savings|deposit|épargne|sparen|ahorro|risparmio|貯蓄|預金/i.test(lower)) {
+  if (type === 'TRANSFER' || /이체|저축|저금|적금|예금|savings|deposit|épargne|sparen|ahorro|risparmio|貯蓄|預金/i.test(lower)) {
     return { category: 'Fixed', subCategory: 'Savings' };
   }
 

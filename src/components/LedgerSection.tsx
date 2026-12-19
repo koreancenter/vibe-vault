@@ -426,7 +426,7 @@ export const LedgerSection: React.FC<LedgerSectionProps> = React.memo(({
                           : 'text-blue-400'
                       }`}
                     >
-                      {tx.isInternalTransfer ? '⇄ ' : isExpense ? '-' : '+'}
+                      {tx.isInternalTransfer || tx.type === 'TRANSFER' ? '⇄ ' : isExpense ? '-' : '+'}
                       {currSymbol}
                       {(Number(tx.amount) || 0).toLocaleString()}
                     </span>

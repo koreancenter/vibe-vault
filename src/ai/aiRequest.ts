@@ -83,6 +83,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
   if (!/^[a-zA-Z0-9._-]+$/.test(preferredModel)) throw new LocalizedAiRequestError('유효하지 않은 Gemini 모델입니다.', 'settings_ai_model_invalid');
   const candidateModels = getGeminiCandidateModels(preferredModel);
   let response: Response | undefined;
+  let usedModel = preferredModel;
   let lastNetworkError: unknown;
   for (let i = 0; i < candidateModels.length; i++) {
     const model = candidateModels[i];
@@ -97,6 +98,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
         }),
       });
       response = attempt;
+      usedModel = model;
       if (attempt.ok || !isRetryableGeminiStatus(attempt.status) || i === candidateModels.length - 1) {
         break;
       }
@@ -140,7 +142,7 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
           description: item.merchant || item.description || '지출',
         };
       });
-      return Response.json({ items: parsed, transactions, source: 'gemini' });
+      return Response.json({ items: parsed, transactions, source: 'gemini', model: usedModel });
     }
     if (parsed.some((item) => !item || typeof item !== 'object' || typeof item.name !== 'string' || !item.name.trim())) {
       throw new LocalizedAiRequestError('Gemini API 자산 응답 형식이 올바르지 않습니다.', 'settings_ai_response_invalid');
@@ -153,20 +155,20 @@ export async function fetchAiEndpoint(path: AiEndpoint, init: RequestInit): Prom
       enabled: true,
       note: item.note ? String(item.note) : undefined,
     }));
-    return Response.json({ assets, source: 'gemini' });
+    return Response.json({ assets, source: 'gemini', model: usedModel });
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Gemini API 응답 형식이 올바르지 않습니다.');
   }
-  if (path === '/api/query-intent') return Response.json({ parameters: parsed, source: 'gemini' });
+  if (path === '/api/query-intent') return Response.json({ parameters: parsed, source: 'gemini', model: usedModel });
   const record = parsed as Record<string, unknown>;
   const amount = path === '/api/parse-receipt' ? record.totalAmount : record.currentBalance;
   if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
     throw new Error('Gemini API 이미지 분석 금액이 올바르지 않습니다.');
   }
-  if (path === '/api/parse-receipt') return Response.json({ receipt: parsed, source: 'gemini' });
+  if (path === '/api/parse-receipt') return Response.json({ receipt: parsed, source: 'gemini', model: usedModel });
   if (typeof record.institution !== 'string' || !record.institution.trim()) {
     throw new Error('Gemini API 금융기관 정보가 올바르지 않습니다.');
   }
-  return Response.json({ asset: parsed, source: 'gemini' });
+  return Response.json({ asset: parsed, source: 'gemini', model: usedModel });
 }

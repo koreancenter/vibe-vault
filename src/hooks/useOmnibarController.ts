@@ -243,6 +243,7 @@ export function useOmnibarController({
       const defaultCurrency = (activeSpaceCurrency as SupportedCurrency) || (userPrefs.currencySymbol as SupportedCurrency) || 'KRW';
       const hasExplicitCloudKey = config.engineType === 'byok' && Boolean(config.apiKey?.trim());
       let parsedTransactions: any[] = [];
+      let parseSourceLabel = 'local';
 
       const [
         debts,
@@ -264,14 +265,24 @@ export function useOmnibarController({
         buildLinkedRefund,
       } = parserMod;
 
-      // Always check domain-critical deterministic accounting flows first (loan splits, Dutch-pay, installments, refunds)
+      // Check domain-critical deterministic accounting flows first (loan splits, Dutch-pay, installments, refunds).
+      // When an explicit BYOK key is active and online, let generic internal transfers flow through Gemini.
       const debtOrCardResults = parseFinancialInputDeterministically(textToProcess, debts);
       const hasSpecialFlow = debtOrCardResults.some(
-        r => r.loanSplitSuggestion || r.receivableRecoverySuggestion || r.isInternalTransfer || r.peerDebt || r.splitInfo || r.clarification || r.subCategory === 'Refund' || r.type === 'SETTLEMENT' || Boolean(r.installment)
+        r => r.loanSplitSuggestion
+          || r.receivableRecoverySuggestion
+          || (!hasExplicitCloudKey && r.isInternalTransfer)
+          || r.peerDebt
+          || r.splitInfo
+          || r.clarification
+          || r.subCategory === 'Refund'
+          || r.type === 'SETTLEMENT'
+          || Boolean(r.installment)
       );
 
       if (hasSpecialFlow) {
         parsedTransactions = debtOrCardResults;
+        parseSourceLabel = 'local-rules';
       }
 
       if (parsedTransactions.length === 0 && hasExplicitCloudKey && !isOnline) {
@@ -283,6 +294,7 @@ export function useOmnibarController({
         const builtInItems = await parseTransactionWithBuiltInAI(textToProcess, defaultCurrency);
         if (builtInItems && builtInItems.length > 0) {
           parsedTransactions = builtInItems;
+          parseSourceLabel = 'built-in';
         }
       }
 
@@ -310,8 +322,14 @@ export function useOmnibarController({
                 type: it.type ? it.type.toUpperCase() : 'EXPENSE',
                 description: it.merchant || it.description || '지출',
               }));
+              parseSourceLabel = typeof data.model === 'string' && data.model
+                ? data.model
+                : (typeof data.source === 'string' && data.source ? data.source : 'cloud');
             } else if (Array.isArray(data.transactions) && data.transactions.length > 0) {
               parsedTransactions = data.transactions;
+              parseSourceLabel = typeof data.model === 'string' && data.model
+                ? data.model
+                : (typeof data.source === 'string' && data.source ? data.source : 'cloud');
             }
           }
           if (hasExplicitCloudKey && parsedTransactions.length === 0) {
@@ -433,10 +451,10 @@ export function useOmnibarController({
           subCategory,
           description: desc,
           date: t.date ? new Date(t.date).toISOString() : new Date().toISOString(),
-          paymentMethod: t.paymentMethod || (type === 'INCOME' ? '통장' : '카드'),
+          paymentMethod: t.paymentMethod || (type === 'INCOME' ? '통장' : type === 'TRANSFER' || type === 'SETTLEMENT' ? '계좌이체' : '카드'),
           groupId: t.groupId,
           originalTotal: t.originalTotal ? Math.abs(Number(t.originalTotal)) : undefined,
-          isInternalTransfer: Boolean(t.isInternalTransfer),
+          isInternalTransfer: Boolean(t.isInternalTransfer || type === 'TRANSFER'),
           spaceId: activeSpaceId,
           note: t.note,
           installment: t.installment,
@@ -488,7 +506,7 @@ export function useOmnibarController({
         return `${catLabel} ${currPrefix}${tx.amount.toLocaleString()}`;
       }).join(', ');
 
-      showToast(`${newTxs.length}건의 거래가 기록되었습니다 (${itemSummaries})`);
+      showToast(`${newTxs.length}건의 거래가 기록되었습니다 (${itemSummaries}) · ${parseSourceLabel}`);
 
       if (scrollContainerRef.current) {
         scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
